@@ -131,6 +131,8 @@ class PlayerActivity : BaseActivity() {
     private var ijkTextureSurface: Surface? = null
     internal var pendingStartPositionMs: Long? = null
     internal var pendingStartPlayWhenReady: Boolean? = null
+    private var lastPlayWhenReadyBeforePause: Boolean? = null
+    private var lastPositionBeforePauseMs: Long? = null
     internal var pendingIntentResumeCandidate: ResumeCandidate? = null
     internal var pendingIntentResumeCid: Long? = null
     internal var pendingIntentResumeEpId: Long? = null
@@ -721,16 +723,29 @@ class PlayerActivity : BaseActivity() {
         binding.tvPubdate.text = ""
         binding.tvPubdate.visibility = View.GONE
 
-        val bvid = intent.getStringExtra(EXTRA_BVID).orEmpty()
-        val cidExtra = intent.getLongExtra(EXTRA_CID, -1L).takeIf { it > 0 }
-        val epIdExtra = intent.getLongExtra(EXTRA_EP_ID, -1L).takeIf { it > 0 }
-        val aidExtra = intent.getLongExtra(EXTRA_AID, -1L).takeIf { it > 0 }
-        val seasonIdExtra = intent.getLongExtra(EXTRA_SEASON_ID, -1L).takeIf { it > 0 }
+        val saved = restoredState
+        val bvid =
+            saved?.getString(STATE_BVID)?.trim()?.takeIf { it.isNotBlank() }
+                ?: intent.getStringExtra(EXTRA_BVID).orEmpty()
+        val cidExtra =
+            saved?.takeIf { it.containsKey(STATE_CID) }?.getLong(STATE_CID, -1L)?.takeIf { it > 0 }
+                ?: intent.getLongExtra(EXTRA_CID, -1L).takeIf { it > 0 }
+        val epIdExtra =
+            saved?.takeIf { it.containsKey(STATE_EP_ID) }?.getLong(STATE_EP_ID, -1L)?.takeIf { it > 0 }
+                ?: intent.getLongExtra(EXTRA_EP_ID, -1L).takeIf { it > 0 }
+        val aidExtra =
+            saved?.takeIf { it.containsKey(STATE_AID) }?.getLong(STATE_AID, -1L)?.takeIf { it > 0 }
+                ?: intent.getLongExtra(EXTRA_AID, -1L).takeIf { it > 0 }
+        val seasonIdExtra =
+            saved?.takeIf { it.containsKey(STATE_SEASON_ID) }?.getLong(STATE_SEASON_ID, -1L)?.takeIf { it > 0 }
+                ?: intent.getLongExtra(EXTRA_SEASON_ID, -1L).takeIf { it > 0 }
         val startPositionMsExtra =
             intent.getLongExtra(EXTRA_START_POSITION_MS, -1L)
                 .takeIf { intent.hasExtra(EXTRA_START_POSITION_MS) && it > 0L }
         pageListToken = intent.getStringExtra(EXTRA_PLAYLIST_TOKEN)?.trim()?.takeIf { it.isNotBlank() }
-        pageListIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1)
+        pageListIndex =
+            saved?.takeIf { it.containsKey(STATE_PLAYLIST_INDEX) }?.getInt(STATE_PLAYLIST_INDEX, -1)
+                ?: intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1)
         val pageListIndexExtra = pageListIndex
         pageListToken?.let { token ->
             val p = PlayerPlaylistStore.get(token)
@@ -786,18 +801,25 @@ class PlayerActivity : BaseActivity() {
         }
 
         pendingStartPositionMs =
-            intent.getLongExtra(EXTRA_ENGINE_SWITCH_RESUME_POSITION_MS, -1L)
-                .takeIf { intent.hasExtra(EXTRA_ENGINE_SWITCH_RESUME_POSITION_MS) && it >= 0L }
+            saved?.takeIf { it.containsKey(STATE_RESUME_POSITION_MS) }?.getLong(STATE_RESUME_POSITION_MS, -1L)
+                ?.takeIf { it >= 0L }
+                ?: intent.getLongExtra(EXTRA_ENGINE_SWITCH_RESUME_POSITION_MS, -1L)
+                    .takeIf { intent.hasExtra(EXTRA_ENGINE_SWITCH_RESUME_POSITION_MS) && it >= 0L }
         pendingStartPlayWhenReady =
-            if (intent.hasExtra(EXTRA_ENGINE_SWITCH_RESUME_PLAY_WHEN_READY)) {
-                intent.getBooleanExtra(EXTRA_ENGINE_SWITCH_RESUME_PLAY_WHEN_READY, true)
-            } else {
-                null
+            when {
+                saved?.containsKey(STATE_RESUME_PLAY_WHEN_READY) == true -> {
+                    saved.getBoolean(STATE_RESUME_PLAY_WHEN_READY, true)
+                }
+                intent.hasExtra(EXTRA_ENGINE_SWITCH_RESUME_PLAY_WHEN_READY) -> {
+                    intent.getBooleanExtra(EXTRA_ENGINE_SWITCH_RESUME_PLAY_WHEN_READY, true)
+                }
+                else -> null
             }
         val sessionOverrideJson =
-            intent.getStringExtra(EXTRA_ENGINE_SWITCH_SESSION_JSON)
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+            saved?.getString(STATE_SESSION_JSON)?.trim()?.takeIf { it.isNotBlank() }
+                ?: intent.getStringExtra(EXTRA_ENGINE_SWITCH_SESSION_JSON)
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
 
         session = PlayerSessionSettings(
             playbackSpeed = prefs.playerSpeed,
@@ -839,7 +861,16 @@ class PlayerActivity : BaseActivity() {
         if (sessionOverrideJson != null) {
             session = session.restoreFromEngineSwitchJsonString(sessionOverrideJson)
         }
-        applyInitialQuickSpeed()
+        if (saved?.containsKey(STATE_QUICK_SPEED_ACTIVE) == true) {
+            quickSpeedActive = saved.getBoolean(STATE_QUICK_SPEED_ACTIVE, false)
+            quickSpeedRestoreSpeed =
+                saved.getFloat(STATE_QUICK_SPEED_RESTORE_SPEED, session.playbackSpeed)
+                    .takeIf { it.isFinite() }
+                    ?.coerceIn(0.25f, 4.0f)
+                    ?: session.playbackSpeed
+        } else {
+            applyInitialQuickSpeed()
+        }
 
         val desiredEngineKind = session.engineKind
         val engineKind =
@@ -1423,6 +1454,8 @@ class PlayerActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        lastPlayWhenReadyBeforePause = null
+        lastPositionBeforePauseMs = null
         PlayerOsdSizing.applyTheme(this)
         PlayerUiMode.applyVideo(this, binding)
         applyOsdButtonsVisibility()
@@ -1884,6 +1917,11 @@ class PlayerActivity : BaseActivity() {
             )
         }
         trace?.log("activity:onPause")
+        val engine = player
+        if (engine != null) {
+            lastPlayWhenReadyBeforePause = engine.isPlaying || engine.playWhenReady
+            engine.currentPosition.takeIf { it > 0L }?.let { lastPositionBeforePauseMs = it }
+        }
         // Pause as early as possible when leaving foreground (e.g. Home key).
         // Some TV boxes have vendor bugs with SurfaceView + codec when the surface is being torn down.
         player?.pause()
@@ -1891,6 +1929,46 @@ class PlayerActivity : BaseActivity() {
         if (exitTraceStartAtMs > 0L) {
             exitTraceLog("lifecycle:onPause:afterSuper")
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val bvid = currentBvid.takeIf { it.isNotBlank() } ?: intent.getStringExtra(EXTRA_BVID).orEmpty()
+        if (bvid.isNotBlank()) outState.putString(STATE_BVID, bvid)
+        currentCid.takeIf { it > 0L }?.let { outState.putLong(STATE_CID, it) }
+        currentEpId?.takeIf { it > 0L }?.let { outState.putLong(STATE_EP_ID, it) }
+        currentAid?.takeIf { it > 0L }?.let { outState.putLong(STATE_AID, it) }
+        currentSeasonId?.takeIf { it > 0L }?.let { outState.putLong(STATE_SEASON_ID, it) }
+        if (pageListIndex >= 0) outState.putInt(STATE_PLAYLIST_INDEX, pageListIndex)
+
+        val savedPosMs =
+            when {
+                resumeAfterDecoderRelease -> resumeAfterDecoderReleasePositionMs.takeIf { it > 0L }
+                else -> {
+                    val livePos = player?.currentPosition?.takeIf { it > 0L }
+                    livePos ?: lastPositionBeforePauseMs?.takeIf { it > 0L } ?: pendingStartPositionMs
+                }
+            }
+        if (savedPosMs != null && savedPosMs >= 0L) {
+            outState.putLong(STATE_RESUME_POSITION_MS, savedPosMs)
+        }
+
+        val savedPlayWhenReady =
+            when {
+                resumeAfterDecoderRelease -> resumeAfterDecoderReleasePlayWhenReady
+                lastPlayWhenReadyBeforePause != null -> lastPlayWhenReadyBeforePause
+                pendingStartPlayWhenReady != null -> pendingStartPlayWhenReady
+                else -> player?.playWhenReady
+            }
+        if (savedPlayWhenReady != null) {
+            outState.putBoolean(STATE_RESUME_PLAY_WHEN_READY, savedPlayWhenReady)
+        }
+
+        if (::session.isInitialized) {
+            outState.putString(STATE_SESSION_JSON, session.toEngineSwitchJsonString())
+        }
+        outState.putBoolean(STATE_QUICK_SPEED_ACTIVE, quickSpeedActive)
+        outState.putFloat(STATE_QUICK_SPEED_RESTORE_SPEED, quickSpeedRestoreSpeed)
     }
 
     override fun finish() {
@@ -3735,6 +3813,17 @@ class PlayerActivity : BaseActivity() {
         internal const val EXTRA_ENGINE_SWITCH_RESUME_POSITION_MS = "engine_switch_resume_position_ms"
         internal const val EXTRA_ENGINE_SWITCH_RESUME_PLAY_WHEN_READY = "engine_switch_resume_play_when_ready"
         internal const val EXTRA_ENGINE_SWITCH_SESSION_JSON = "engine_switch_session_json"
+        private const val STATE_BVID = "state_bvid"
+        private const val STATE_CID = "state_cid"
+        private const val STATE_EP_ID = "state_ep_id"
+        private const val STATE_AID = "state_aid"
+        private const val STATE_SEASON_ID = "state_season_id"
+        private const val STATE_PLAYLIST_INDEX = "state_playlist_index"
+        private const val STATE_RESUME_POSITION_MS = "state_resume_position_ms"
+        private const val STATE_RESUME_PLAY_WHEN_READY = "state_resume_play_when_ready"
+        private const val STATE_SESSION_JSON = "state_session_json"
+        private const val STATE_QUICK_SPEED_ACTIVE = "state_quick_speed_active"
+        private const val STATE_QUICK_SPEED_RESTORE_SPEED = "state_quick_speed_restore_speed"
         private const val ACTIVITY_STACK_GROUP: String = "player_up_flow"
         private const val ACTIVITY_STACK_MAX_DEPTH: Int = 3
         internal const val SEEK_MAX = 10_000

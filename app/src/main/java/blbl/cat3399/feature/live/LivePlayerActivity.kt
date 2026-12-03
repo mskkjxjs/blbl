@@ -234,9 +234,10 @@ class LivePlayerActivity : BaseActivity() {
         }
 
         val sessionOverrideJson =
-            intent.getStringExtra(EXTRA_ENGINE_SWITCH_SESSION_JSON)
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+            restoredState?.getString(STATE_SESSION_JSON)?.trim()?.takeIf { it.isNotBlank() }
+                ?: intent.getStringExtra(EXTRA_ENGINE_SWITCH_SESSION_JSON)
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
         session =
             LiveSession(
                 engineKind = PlayerEngineKind.fromPrefValue(prefs.playerEngineKind),
@@ -538,6 +539,11 @@ class LivePlayerActivity : BaseActivity() {
         touchController?.onStop()
         clearLiveCustomShortcutPending()
         super.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SESSION_JSON, session.toEngineSwitchJsonString())
     }
 
     override fun onDestroy() {
@@ -2337,6 +2343,7 @@ class LivePlayerActivity : BaseActivity() {
         const val EXTRA_UNAME = "uname"
 
         private const val EXTRA_ENGINE_SWITCH_SESSION_JSON = "engine_switch_session_json"
+        private const val STATE_SESSION_JSON = "state_session_json"
         private const val LIVE_QN_ORIGINAL = 10_000
 
         private const val AUTO_HIDE_MS = 4_000L
