@@ -102,11 +102,15 @@ object MainRootNavRegistry {
             ),
         )
 
-    fun optionalSpecs(): List<RootNavSpec> = specs.filter { it.navId != SidebarNavAdapter.ID_HOME }
+    fun orderedSpecs(): List<RootNavSpec> {
+        val order = BiliClient.prefs.sidebarOrder
+        // Stable sort keeps newly introduced sections in their default relative order.
+        return specs.sortedBy { order.indexOf(it.key).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
+    }
 
     fun enabledSpecs(): List<RootNavSpec> {
         val hidden = BiliClient.prefs.hiddenSidebarKeys
-        return specs.filter { it.navId == SidebarNavAdapter.ID_HOME || (it.key !in hidden && it.isEnabled()) }
+        return orderedSpecs().filter { it.navId == SidebarNavAdapter.ID_HOME || (it.key !in hidden && it.isEnabled()) }
     }
 
     fun enabledStartupSpecs(): List<RootNavSpec> = enabledSpecs().filter { it.startupPageKey != null }

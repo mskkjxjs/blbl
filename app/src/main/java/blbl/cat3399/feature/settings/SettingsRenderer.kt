@@ -233,7 +233,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.GaiaVgate, "风控验证", gaiaVgateStatusText(), "播放被拦截后可在此手动完成人机验证"),
                     SettingEntry(SettingId.ClearCache, "清理缓存", cacheSizeText(), null),
                     SettingEntry(SettingId.ConfigTransfer, "导入与导出设置", "打开", "使用 JSON 文件备份或恢复设置，可选择是否包含登录状态"),
-                    SettingEntry(SettingId.RestoreDefaults, "还原默认设置", "还原", "保留登录状态、搜索历史和设备标识"),
+                    SettingEntry(SettingId.RestoreDefaults, "还原默认设置", "还原", "保留取流设置、小号凭证、登录状态、搜索历史和设备标识"),
                     SettingEntry(SettingId.ClearLogin, "清除登录", loginStatusText(), null),
                 )
 
@@ -267,7 +267,7 @@ class SettingsRenderer(
 
             "页面设置" ->
                 listOf(
-                    SettingEntry(SettingId.SidebarSections, "侧栏分区", "选择显示项", "首页常驻，自定义页还需单独开启"),
+                    SettingEntry(SettingId.SidebarSections, "侧栏分区", "显示与排序", "拖动调整顺序，点击切换显示。首页常驻，自定义页需单独开启"),
                     SettingEntry(SettingId.SearchHot, "显示热搜", if (prefs.showSearchHot) "开" else "关", "同时控制搜索页的热门词和默认推荐词"),
                     SettingEntry(SettingId.StartupPage, "启动默认页", SettingsText.startupPageText(activity, prefs.startupPage), null),
                     SettingEntry(SettingId.GridSpanCount, "每行卡片数量", SettingsText.gridSpanText(prefs.gridSpanCount), null),

@@ -66,12 +66,12 @@
 可选版本参数（本地或 CI）：
 
 ```
-./gradlew assembleRelease -PversionName=0.1.1 -PversionCode=2
+./gradlew assembleRelease -PversionName=0.2.7 -PversionCode=1000207999
 ```
 
 ## 更新
 
-在“设置 → 关于应用 → 更新通道”选择“仅正式版”或“正式版和测试版”。首次安装测试版默认接收两个通道，正式版默认只接收正式版。手动选择会保留。切回仅正式版后，等待同版本或更高版本的正式版即可覆盖安装，无需卸载。
+在“设置 → 关于应用 → 更新通道”选择“仅正式版”或“正式版和测试版”。默认仅接收正式版，启动时自动检查更新。手动选择会保留。切回仅正式版后，等待同版本或更高版本的正式版即可覆盖安装，无需卸载。
 
 应用从 [GitHub Releases](https://github.com/mskkjxjs/blbl/releases) 获取更新说明和安装包。测试版与正式版共用正式签名和包名。开发调试包不参与升级。
 

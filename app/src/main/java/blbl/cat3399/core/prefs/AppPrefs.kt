@@ -129,11 +129,11 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, value).apply()
 
     var includeBetaUpdates: Boolean
-        get() = prefs.getBoolean(KEY_INCLUDE_BETA, blbl.cat3399.BuildConfig.VERSION_NAME.contains("-beta."))
+        get() = prefs.getBoolean(KEY_INCLUDE_BETA, false)
         set(value) = prefs.edit().putBoolean(KEY_INCLUDE_BETA, value).apply()
 
     var autoUpdateCheckEnabled: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, false)
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, value).apply()
 
     var autoUpdateIgnoredVersionName: String?
@@ -627,6 +627,10 @@ class AppPrefs(context: Context) {
     var tabSwitchFollowsFocus: Boolean
         get() = prefs.getBoolean(KEY_TAB_SWITCH_FOLLOWS_FOCUS, true)
         set(value) = prefs.edit().putBoolean(KEY_TAB_SWITCH_FOLLOWS_FOCUS, value).apply()
+
+    var sidebarOrder: List<String>
+        get() = loadStringList(KEY_SIDEBAR_ORDER)
+        set(value) = saveStringList(KEY_SIDEBAR_ORDER, normalizeStringList(value))
 
     var hiddenSidebarKeys: List<String>
         get() = loadStringList(KEY_HIDDEN_SIDEBAR)
@@ -1228,6 +1232,7 @@ class AppPrefs(context: Context) {
         private const val KEY_FULLSCREEN = "fullscreen_enabled"
         private const val KEY_AVOID_DISPLAY_CUTOUT = "avoid_display_cutout"
         private const val KEY_TAB_SWITCH_FOLLOWS_FOCUS = "tab_switch_follows_focus"
+        private const val KEY_SIDEBAR_ORDER = "sidebar_order"
         private const val KEY_HIDDEN_SIDEBAR = "hidden_sidebar_keys"
         private const val KEY_SHOW_SEARCH_HOT = "show_search_hot"
         private const val KEY_MAIN_AUTO_HIDE_SIDEBAR_ON_ENTER_CONTENT = "main_auto_hide_sidebar_on_enter_content"
@@ -1362,6 +1367,7 @@ class AppPrefs(context: Context) {
                 KEY_FULLSCREEN,
                 KEY_AVOID_DISPLAY_CUTOUT,
                 KEY_TAB_SWITCH_FOLLOWS_FOCUS,
+                KEY_SIDEBAR_ORDER,
                 KEY_HIDDEN_SIDEBAR,
                 KEY_SHOW_SEARCH_HOT,
                 KEY_MAIN_AUTO_HIDE_SIDEBAR_ON_ENTER_CONTENT,

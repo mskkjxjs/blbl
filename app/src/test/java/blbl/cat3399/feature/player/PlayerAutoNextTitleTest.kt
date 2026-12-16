@@ -10,8 +10,15 @@ class PlayerAutoNextTitleTest {
     }
 
     @Test
-    fun truncatesTitlesToTwelveCharactersBeforeEllipsis() {
-        assertEquals("123456789012...", formatAutoNextHintTitle("12345678901234567890", fallbackTitle = "推荐视频"))
+    fun truncatesTitlesToEighteenCharactersBeforeEllipsis() {
+        assertEquals("123456789012345678...", formatAutoNextHintTitle("12345678901234567890", fallbackTitle = "推荐视频"))
+    }
+
+    @Test
+    fun keepsExactlyEighteenCharactersIncludingSupplementaryCodePoints() {
+        val title = "12345678901234567🎬"
+        assertEquals(title, formatAutoNextHintTitle(title, fallbackTitle = "推荐视频"))
+        assertEquals("$title...", formatAutoNextHintTitle(title + "第", fallbackTitle = "推荐视频"))
     }
 
     @Test

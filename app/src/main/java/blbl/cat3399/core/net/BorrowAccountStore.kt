@@ -219,7 +219,28 @@ object BorrowAccountStore {
         prefs.edit().putString(KEY_STATE, serialize(state).toString()).apply()
     }
 
-    private fun serialize(state: State): JSONObject =
+    internal fun exportSettings(state: State): JSONObject =
+        JSONObject()
+            .put("enabled", state.enabled)
+            .put("autoRefreshEnabled", state.autoRefreshEnabled)
+
+    internal fun parseBackup(obj: JSONObject): State =
+        parse(obj.toString()).also { require(it.configured) { "取流帐号数据无效" } }
+
+    internal fun restoreBackup(settings: JSONObject?, account: State?) {
+        synchronized(lock) {
+            if (account != null) {
+                persistLocked(account)
+            } else if (settings != null && current.configured) {
+                persistLocked(current.copy(
+                    enabled = settings.optBoolean("enabled", current.enabled),
+                    autoRefreshEnabled = settings.optBoolean("autoRefreshEnabled", current.autoRefreshEnabled),
+                ))
+            }
+        }
+    }
+
+    internal fun serialize(state: State): JSONObject =
         JSONObject()
             .put("sessData", state.sessData)
             .put("biliJct", state.biliJct)

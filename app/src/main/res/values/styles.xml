@@ -89,6 +89,13 @@
         <item name="tabPaddingBottom">2dp</item>
     </style>
 
+    <style name="Widget.Blbl.TabLayout.Compact" parent="Widget.Blbl.TabLayout">
+        <item name="tabMinWidth">0dp</item>
+        <item name="tabPaddingStart">11dp</item>
+        <item name="tabPaddingEnd">11dp</item>
+        <item name="tabGravity">start</item>
+    </style>
+
     <!-- Player OSD sizing overlay: baseline values (scaled at runtime by userScale + autoScale). -->
     <style name="ThemeOverlay.Blbl.PlayerOsd.Normal" parent="ThemeOverlay.MaterialComponents">
         <item name="playerOsdButtonTargetSize">@dimen/player_osd_button_target_size</item>

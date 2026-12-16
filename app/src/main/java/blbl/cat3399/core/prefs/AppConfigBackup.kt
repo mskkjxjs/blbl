@@ -3,6 +3,7 @@ package blbl.cat3399.core.prefs
 import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.account.AccountSessionStore
 import blbl.cat3399.core.net.CookieStore
+import blbl.cat3399.core.net.BorrowAccountStore
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -20,6 +21,8 @@ object AppConfigBackup {
     private const val KEY_PREFS = "prefs"
     private const val KEY_CREDENTIALS = "credentials"
     private const val KEY_COOKIES = "cookies"
+    private const val KEY_STREAM_SETTINGS = "stream_settings"
+    private const val KEY_STREAM_ACCOUNT = "stream_account"
     private const val KEY_ACCOUNTS = "accounts"
 
     private const val KIND = "blbl_config_backup"
@@ -41,6 +44,8 @@ object AppConfigBackup {
         internal val credentialPrefsJson: JSONObject,
         internal val cookiesJson: JSONObject,
         internal val accountsJson: JSONObject?,
+        internal val streamSettings: JSONObject?,
+        internal val streamAccount: BorrowAccountStore.State?,
     )
 
     fun prepareExport(
@@ -98,6 +103,8 @@ object AppConfigBackup {
             credentialPrefsJson = credentials?.optJSONObject(KEY_PREFS) ?: JSONObject(),
             cookiesJson = credentials?.optJSONObject(KEY_COOKIES) ?: JSONObject(),
             accountsJson = credentials?.optJSONObject(KEY_ACCOUNTS),
+            streamSettings = config.optJSONObject(KEY_STREAM_SETTINGS),
+            streamAccount = credentials?.optJSONObject(KEY_STREAM_ACCOUNT)?.let(BorrowAccountStore::parseBackup),
         )
     }
 
@@ -118,6 +125,7 @@ object AppConfigBackup {
                 accounts.replaceWithCurrentSessionIfPresent(appPrefs = prefs, cookies = cookies)
             }
         }
+        BorrowAccountStore.restoreBackup(parsed.streamSettings, parsed.streamAccount)
     }
 
     private fun buildFileName(
@@ -134,13 +142,14 @@ object AppConfigBackup {
         return "blbl_${suffix}_$ts.json"
     }
 
-    private fun buildJson(
+    internal fun buildJson(
         mode: ExportMode,
         configPrefsJson: JSONObject,
         credentialPrefsJson: JSONObject,
         cookiesJson: JSONObject,
         accountsJson: JSONObject,
         nowMs: Long,
+        stream: BorrowAccountStore.State = BorrowAccountStore.state(),
     ): String {
         val root =
             JSONObject()
@@ -160,6 +169,9 @@ object AppConfigBackup {
                         .put(KEY_PREFS, configPrefsJson),
                 )
 
+        if (stream.configured) {
+            root.getJSONObject(KEY_CONFIG).put(KEY_STREAM_SETTINGS, BorrowAccountStore.exportSettings(stream))
+        }
         if (mode == ExportMode.CONFIG_WITH_CREDENTIALS) {
             root.put(
                 KEY_CREDENTIALS,
@@ -168,6 +180,9 @@ object AppConfigBackup {
                     .put(KEY_COOKIES, cookiesJson)
                     .put(KEY_ACCOUNTS, accountsJson),
             )
+        }
+        if (mode == ExportMode.CONFIG_WITH_CREDENTIALS && stream.configured) {
+            root.getJSONObject(KEY_CREDENTIALS).put(KEY_STREAM_ACCOUNT, BorrowAccountStore.serialize(stream))
         }
         return root.toString(2)
     }

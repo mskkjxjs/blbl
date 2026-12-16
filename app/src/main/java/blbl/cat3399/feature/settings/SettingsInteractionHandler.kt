@@ -247,7 +247,7 @@ class SettingsInteractionHandler(
             val tv =
                 LayoutInflater.from(dialogContext)
                     .inflate(R.layout.view_popup_message, null, false) as TextView
-            tv.text = "可导出当前配置，也可选包含已保存帐号和登录状态；导入时会按文件内容整包覆盖。"
+            tv.text = "普通配置包含取流和续期开关。选择“导出配置与登录状态”还会保存主帐号和取流小号的登录凭证，请妥善保管文件，切勿分享。"
             tv
         }
     }
@@ -340,10 +340,12 @@ class SettingsInteractionHandler(
 
     private fun showImportConfigConfirmDialog(parsed: AppConfigBackup.ParsedBackup) {
         val message =
-            if (parsed.includesCredentials) {
+            if (parsed.streamAccount != null) {
+                "将覆盖当前配置、已保存帐号、登录状态及取流小号凭证，并重启应用。"
+            } else if (parsed.includesCredentials) {
                 "该文件包含登录状态部分。\n导入后将覆盖当前配置、已保存帐号和登录状态，并重启应用。"
             } else {
-                "该文件仅包含配置部分。\n导入后只覆盖当前配置，保留当前登录状态，并重启应用。"
+                "将恢复配置并重启应用，保留登录状态和取流小号凭证。若文件包含取流及续期开关，会应用到当前小号。"
             }
         AppPopup.confirm(
             context = activity,
@@ -705,21 +707,7 @@ class SettingsInteractionHandler(
             }
 
             SettingId.SidebarSections -> {
-                val options = MainRootNavRegistry.optionalSpecs()
-                val hidden = prefs.hiddenSidebarKeys
-                AppPopup.multiChoice(
-                    context = activity,
-                    title = "显示侧栏分区（首页常驻）",
-                    items = options.map { activity.getString(it.titleRes) },
-                    checked = BooleanArray(options.size) { options[it].key !in hidden },
-                    onChanged = { checked ->
-                        prefs.hiddenSidebarKeys = options.filterIndexed { i, _ -> !checked[i] }.map { it.key }
-                        if (options.any { it.startupPageKey == prefs.startupPage && it.key in prefs.hiddenSidebarKeys }) {
-                            prefs.startupPage = AppPrefs.STARTUP_PAGE_HOME
-                        }
-                    },
-                    onDismiss = { renderer.refreshSection(entry.id) },
-                )
+                showSidebarSections(activity) { renderer.refreshSection(entry.id) }
             }
 
             SettingId.MainAutoHideSidebarOnEnterContent -> {
@@ -2664,7 +2652,7 @@ class SettingsInteractionHandler(
         AppPopup.confirm(
             context = activity,
             title = "还原默认设置",
-            message = "将还原全部普通设置，保留登录状态、已保存帐号、搜索历史和设备标识。确定继续吗？",
+            message = "将还原普通设置。取流设置（含小号凭证和续期开关）、登录状态、已保存帐号、搜索历史和设备标识都会保留。确定继续吗？",
             positiveText = "还原默认",
             negativeText = "取消",
             cancelable = true,
