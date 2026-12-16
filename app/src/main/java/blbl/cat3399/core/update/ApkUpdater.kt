@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.text.HtmlCompat
+import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
 import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.net.await
@@ -27,7 +30,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 object ApkUpdater {
-    private const val RELEASE_DOWNLOAD_BASE_URL = "https://github.com/mskkjxjs/blbl/releases/download"
+    private const val RELEASES_PAGE = "https://github.com/mskkjxjs/blbl/releases"
+    private const val RELEASE_DOWNLOAD_BASE_URL = "$RELEASES_PAGE/download"
     private const val RELEASES_API = "https://api.github.com/repos/mskkjxjs/blbl/releases"
     private const val COOLDOWN_MS = 5_000L
 
@@ -104,11 +108,16 @@ object ApkUpdater {
             for (attempt in 1..maxAttempts) {
                 ensureActive()
                 try {
-                    val releases = fetchReleases("$RELEASES_API?per_page=100")
-                    val candidates = releaseCandidates(releases, includeBeta).toMutableList()
-                    // A long series of betas can push the latest stable release off the first page.
-                    if (JSONArray(releases).length() == 100 && candidates.none { !it.versionName.contains("-") }) {
-                        candidates += releaseCandidates("[${fetchReleases("$RELEASES_API/latest")}]", false)
+                    val candidates = try {
+                        val releases = JSONArray(fetchReleases("$RELEASES_API?per_page=100"))
+                        val page = releaseCandidates(releases, includeBeta)
+                        if (releases.length() == 100 && page.none { !it.versionName.contains("-") }) {
+                            page + releaseCandidates(JSONArray().put(org.json.JSONObject(fetchReleases("$RELEASES_API/latest"))), false)
+                        } else page
+                    } catch (e: IOException) {
+                        // Shared networks often exhaust GitHub's anonymous REST quota.
+                        ensureActive()
+                        fetchFromFeed(includeBeta)
                     }
                     val sorted = candidates.sortedWith { a, b ->
                         compareVersion(parseVersion(b.versionName)!!, parseVersion(a.versionName)!!)
@@ -139,14 +148,41 @@ object ApkUpdater {
         val call = okHttp.newCall(req)
         val res = call.execute()
         res.use { r ->
-            check(r.isSuccessful) { "HTTP ${r.code} ${r.message}" }
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code} ${r.message}")
             val body = r.body ?: error("empty body")
             return body.string()
         }
     }
 
-    internal fun releaseCandidates(raw: String, includeBeta: Boolean): List<RemoteUpdate> {
-        val releases = JSONArray(raw)
+    private fun fetchFromFeed(includeBeta: Boolean): List<RemoteUpdate> {
+        val entries = feedCandidates(fetchReleases("$RELEASES_PAGE.atom"), includeBeta)
+        for (entry in entries) {
+            val assets = fetchReleases("$RELEASES_PAGE/expanded_assets/v${entry.versionName}")
+            val path = apkUrlFor(entry.versionName).removePrefix("https://github.com")
+            if (!assets.contains("href=\"$path\"")) continue
+            val notes = HtmlCompat.fromHtml(entry.changelog, HtmlCompat.FROM_HTML_MODE_COMPACT)
+            return listOf(entry.copy(changelog = notes.toString().trim()))
+        }
+        error("未找到可安装的版本")
+    }
+
+    internal fun feedCandidates(xml: String, includeBeta: Boolean): List<RemoteUpdate> {
+        require(!xml.contains("<!DOCTYPE", ignoreCase = true))
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(xml.byteInputStream())
+        val entries = document.getElementsByTagName("entry")
+        return (0 until entries.length).mapNotNull { index ->
+            val entry = entries.item(index) as Element
+            val tag = entry.getElementsByTagName("id").item(0)?.textContent?.substringAfterLast('/')
+                ?: return@mapNotNull null
+            if (!tag.startsWith("v")) return@mapNotNull null
+            val version = tag.drop(1)
+            if (parseVersion(version) == null || (!includeBeta && version.contains("-"))) return@mapNotNull null
+            RemoteUpdate(version, entry.getElementsByTagName("content").item(0)?.textContent.orEmpty())
+        }.sortedWith { a, b -> compareVersion(parseVersion(b.versionName)!!, parseVersion(a.versionName)!!) }
+    }
+
+    internal fun releaseCandidates(releases: JSONArray, includeBeta: Boolean): List<RemoteUpdate> {
         return buildList {
             for (i in 0 until releases.length()) {
                 val release = releases.optJSONObject(i) ?: continue
