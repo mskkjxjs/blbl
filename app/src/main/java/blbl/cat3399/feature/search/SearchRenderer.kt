@@ -727,6 +727,7 @@ class SearchRenderer internal constructor(
     }
 
     fun updateHotUi(keywords: List<String>) {
+        binding.recyclerHot.visibility = if (blbl.cat3399.core.net.BiliClient.prefs.showSearchHot) View.VISIBLE else View.GONE
         hotAdapter.submit(keywords)
     }
 

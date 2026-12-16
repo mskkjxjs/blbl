@@ -302,15 +302,8 @@ internal fun PlayerActivity.applySubtitleLanguageSetting(
         BiliClient.prefs.subtitlePreferredLang = normalized
     }
     refreshSettingsPanel()
-    lifecycleScope.launch {
-        subtitleConfig = buildSubtitleConfigFromCurrentSelection(bvid = currentBvid, cid = currentCid)
-        subtitleAvailabilityKnown = true
-        subtitleAvailable = subtitleConfig != null
-        applySubtitleEnabled(exo)
-        updateSubtitleButton()
-        refreshSettingsPanel()
-        reloadStream(keepPosition = true)
-    }
+    val detail = currentVideoDetail ?: return
+    startSubtitleLoad(detail, currentBvid, currentCid, exo, manual = false)
 }
 
 internal fun PlayerActivity.applyDanmakuEnabledSetting(enabled: Boolean) {
@@ -980,13 +973,13 @@ internal fun PlayerActivity.showSubtitleBackgroundOpacityDialog() {
 }
 
 internal fun PlayerActivity.configureSubtitleView() {
-    val subtitleView = binding.playerView.findViewById<SubtitleView>(androidx.media3.ui.R.id.exo_subtitles) ?: return
+    val subtitleView = captionView
     applySubtitleStyle(subtitleView)
     applySubtitleTextSize()
 }
 
 internal fun PlayerActivity.applySubtitleStyle() {
-    val subtitleView = binding.playerView.findViewById<SubtitleView>(androidx.media3.ui.R.id.exo_subtitles) ?: return
+    val subtitleView = captionView
     applySubtitleStyle(subtitleView)
 }
 
@@ -1046,7 +1039,7 @@ private fun PlayerActivity.applySubtitlePaddingFraction(subtitleView: SubtitleVi
 }
 
 internal fun PlayerActivity.applySubtitleTextSize() {
-    val subtitleView = binding.playerView.findViewById<SubtitleView>(androidx.media3.ui.R.id.exo_subtitles) ?: return
+    val subtitleView = captionView
     val sizeSp =
         session.subtitleTextSizeSp
             .let { if (it.isFinite()) it else AppPrefs.SUBTITLE_TEXT_SIZE_SP_DEFAULT }

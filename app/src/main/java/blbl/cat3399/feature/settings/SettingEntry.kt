@@ -37,6 +37,8 @@ enum class SettingId(
     FullscreenEnabled("fullscreen_enabled"),
     AvoidDisplayCutout("avoid_display_cutout"),
     TabSwitchFollowsFocus("tab_switch_follows_focus"),
+    SidebarSections("sidebar_sections"),
+    SearchHot("search_hot"),
     MainAutoHideSidebarOnEnterContent("main_auto_hide_sidebar_on_enter_content"),
     MainBackFocusScheme("main_back_focus_scheme"),
     VideoCardLongPressAction("video_card_long_press_action"),
@@ -126,6 +128,7 @@ enum class SettingId(
     QqGroup("qq_group"),
     LogTag("log_tag"),
     ExportLogs("export_logs"),
+    UpdateChannel("update_channel"),
     AutoUpdateCheckEnabled("auto_update_check_enabled"),
     CheckUpdate("check_update"),
 

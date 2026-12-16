@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Blbl</string>
     <string name="badge_charging">充电</string>
+    <string name="sidebar_home">首页</string>
     <string name="tab_recommend">推荐</string>
     <string name="tab_bangumi">番剧</string>
     <string name="tab_cinema">影视</string>
@@ -107,11 +108,6 @@
     <string name="player_quick_speed_turn_on">开启快速倍速</string>
     <string name="player_quick_speed_turn_off">关闭快速倍速</string>
     <string name="player_btn_detail">视频详情页</string>
-    <string name="player_btn_sponsor_submit">上传广告片段</string>
-    <string name="player_btn_close_player">关闭播放器</string>
-    <string name="player_sponsor_submit_upload">上传</string>
-    <string name="player_sponsor_submit_delete">删除</string>
-    <string name="player_sponsor_submit_close">关闭</string>
     <string name="player_info_intro">简介</string>
     <string name="player_info_recommend_empty">暂无推荐</string>
     <string name="player_info_desc_empty">暂无简介</string>

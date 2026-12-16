@@ -3,7 +3,6 @@ package blbl.cat3399.ui
 import android.content.res.ColorStateList
 import android.os.SystemClock
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
@@ -22,18 +21,11 @@ class SidebarNavAdapter(
 
     private val items = ArrayList<NavItem>()
     private var selectedId: Int = ID_HOME
-    private var showLabelsAlways: Boolean = false
 
     fun submit(list: List<NavItem>, selectedId: Int) {
         items.clear()
         items.addAll(list)
         this.selectedId = selectedId
-        notifyDataSetChanged()
-    }
-
-    fun setShowLabelsAlways(enabled: Boolean) {
-        if (showLabelsAlways == enabled) return
-        showLabelsAlways = enabled
         notifyDataSetChanged()
     }
 
@@ -76,9 +68,9 @@ class SidebarNavAdapter(
         val selected = item.id == selectedId
         AppLog.d(
             "Nav",
-            "bind pos=$position id=${item.id} selected=$selected labels=$showLabelsAlways t=${SystemClock.uptimeMillis()}",
+            "bind pos=$position id=${item.id} selected=$selected t=${SystemClock.uptimeMillis()}",
         )
-        holder.bind(item, selected, showLabelsAlways) {
+        holder.bind(item, selected) {
             val handled = onClick(item)
             if (handled) select(item.id, trigger = false)
         }
@@ -90,12 +82,10 @@ class SidebarNavAdapter(
         fun bind(
             item: NavItem,
             selected: Boolean,
-            showLabelsAlways: Boolean,
             onClick: () -> Unit,
         ) {
             binding.ivIcon.setImageResource(item.iconRes)
             binding.tvLabel.text = item.title
-            binding.tvLabel.visibility = if (showLabelsAlways || selected) View.VISIBLE else View.GONE
             val ctx = binding.root.context
             binding.card.setCardBackgroundColor(
                 if (selected) ThemeColor.resolve(ctx, R.attr.blblAccentContainer, R.color.blbl_surface) else 0x00000000,
@@ -109,18 +99,6 @@ class SidebarNavAdapter(
                 }
             binding.ivIcon.imageTintList = ColorStateList.valueOf(iconTint)
 
-            val heightRes =
-                when {
-                    showLabelsAlways -> R.dimen.sidebar_nav_item_height_labeled
-                    selected -> R.dimen.sidebar_nav_item_height_selected
-                    else -> R.dimen.sidebar_nav_item_height_default
-                }
-            val heightPx = binding.root.resources.getDimensionPixelSize(heightRes).coerceAtLeast(1)
-            val lp = binding.card.layoutParams
-            if (lp.height != heightPx) {
-                lp.height = heightPx
-                binding.card.layoutParams = lp
-            }
             binding.root.setOnClickListener { onClick() }
         }
     }

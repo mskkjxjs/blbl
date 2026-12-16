@@ -44,7 +44,6 @@ class SearchFragment : Fragment(), BackPressHandler, RefreshKeyHandler {
         renderer.setupInput()
         renderer.setupResults()
         renderer.applyUiScale()
-        interactor.loadHotAndDefault()
         interactor.scheduleMiddleList(state.query)
 
         if (state.resultsVisible) {
@@ -76,6 +75,7 @@ class SearchFragment : Fragment(), BackPressHandler, RefreshKeyHandler {
 
     override fun onResume() {
         super.onResume()
+        interactor?.syncHotPreference()
         renderer?.onResume()
         interactor?.renderInputPanelFromState()
     }

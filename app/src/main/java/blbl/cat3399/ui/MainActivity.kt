@@ -993,6 +993,10 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
         if (autoUpdatePromptPopup?.isShowing == true) return
 
         val update = pendingAutoUpdate ?: return
+        if (!BiliClient.prefs.includeBetaUpdates && update.versionName.contains("-beta.")) {
+            pendingAutoUpdate = null
+            return
+        }
         if (!ApkUpdater.isRemoteNewer(update.versionName, BuildConfig.VERSION_NAME)) return
         if (BiliClient.prefs.autoUpdateIgnoredVersionName == update.versionName) return
         if (autoUpdatePromptShownVersion == update.versionName) return

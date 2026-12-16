@@ -18,6 +18,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -27,12 +28,7 @@ import kotlin.math.roundToInt
 
 object ApkUpdater {
     private const val RELEASE_DOWNLOAD_BASE_URL = "https://github.com/mskkjxjs/blbl/releases/download"
-    private const val CHANGELOG_URL = "https://raw.githubusercontent.com/mskkjxjs/blbl/main/CHANGELOG.md"
-    val TEST_APK_URL: String
-        get() = apkUrlFor(BuildConfig.VERSION_NAME)
-    val TEST_CHANGELOG_URL: String
-        get() = CHANGELOG_URL
-
+    private const val RELEASES_API = "https://api.github.com/repos/mskkjxjs/blbl/releases"
     private const val COOLDOWN_MS = 5_000L
 
     @Volatile
@@ -100,7 +96,7 @@ object ApkUpdater {
     }
 
     suspend fun fetchLatestUpdate(
-        url: String = TEST_CHANGELOG_URL,
+        includeBeta: Boolean = BiliClient.prefs.includeBetaUpdates,
     ): RemoteUpdate {
         return withContext(Dispatchers.IO) {
             var lastError: Throwable? = null
@@ -108,7 +104,17 @@ object ApkUpdater {
             for (attempt in 1..maxAttempts) {
                 ensureActive()
                 try {
-                    return@withContext fetchLatestUpdateOnce(url)
+                    val releases = fetchReleases("$RELEASES_API?per_page=100")
+                    val candidates = releaseCandidates(releases, includeBeta).toMutableList()
+                    // A long series of betas can push the latest stable release off the first page.
+                    if (JSONArray(releases).length() == 100 && candidates.none { !it.versionName.contains("-") }) {
+                        candidates += releaseCandidates("[${fetchReleases("$RELEASES_API/latest")}]", false)
+                    }
+                    val sorted = candidates.sortedWith { a, b ->
+                        compareVersion(parseVersion(b.versionName)!!, parseVersion(a.versionName)!!)
+                    }
+                    check(sorted.isNotEmpty()) { "未找到可安装的版本" }
+                    return@withContext sorted.first().copy(versions = sorted)
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
                     lastError = t
@@ -123,7 +129,7 @@ object ApkUpdater {
         }
     }
 
-    private fun fetchLatestUpdateOnce(url: String): RemoteUpdate {
+    private fun fetchReleases(url: String): String {
         val req =
             Request.Builder()
                 .url(url)
@@ -135,65 +141,38 @@ object ApkUpdater {
         res.use { r ->
             check(r.isSuccessful) { "HTTP ${r.code} ${r.message}" }
             val body = r.body ?: error("empty body")
-            return parseChangelog(body.string())
+            return body.string()
         }
     }
 
-    internal fun parseChangelog(raw: String): RemoteUpdate {
-        val versions = parseChangelogVersions(raw)
-        return versions.first().copy(versions = versions)
-    }
-
-    internal fun parseChangelogVersions(raw: String): List<RemoteUpdate> {
-        val normalized = raw.replace("\r\n", "\n").replace('\r', '\n').trim()
-        check(normalized.isNotBlank()) { "更新日志为空" }
-
-        val lines = normalized.lines()
-        val allHeadings =
-            lines.withIndex()
-                .mapNotNull { (index, line) ->
-                    parseVersionHeading(line)?.let { heading -> index to heading }
-                }
-        check(allHeadings.isNotEmpty()) { "未找到版本标题" }
-
-        val versionLevel = allHeadings.first().second.level
-        val headings = allHeadings.filter { (_, heading) -> heading.level == versionLevel }
-        return headings.mapIndexed { index, (headingIndex, heading) ->
-            val nextHeadingIndex = headings.getOrNull(index + 1)?.first ?: lines.size
-            val sectionLines =
-                lines.subList(headingIndex + 1, nextHeadingIndex)
-                    .dropLastWhile { it.isBlank() }
-            val changelog =
-                sectionLines
-                    .joinToString("\n")
-                    .trim()
-
-            RemoteUpdate(
-                versionName = heading.versionName,
-                changelog = changelog,
-            )
+    internal fun releaseCandidates(raw: String, includeBeta: Boolean): List<RemoteUpdate> {
+        val releases = JSONArray(raw)
+        return buildList {
+            for (i in 0 until releases.length()) {
+                val release = releases.optJSONObject(i) ?: continue
+                if (release.optBoolean("draft")) continue
+                val tag = release.optString("tag_name")
+                if (!tag.startsWith("v")) continue
+                val version = tag.drop(1)
+                if (parseVersion(version) == null) continue
+                val beta = version.contains("-beta.")
+                if (beta != release.optBoolean("prerelease") || (beta && !includeBeta)) continue
+                val assets = release.optJSONArray("assets") ?: continue
+                val expected = apkUrlFor(version)
+                if ((0 until assets.length()).none { index ->
+                        val asset = assets.optJSONObject(index) ?: return@none false
+                        asset.optString("browser_download_url") == expected &&
+                            asset.optString("state") == "uploaded" && asset.optLong("size") > 0
+                    }) continue
+                val notes = if (release.isNull("body")) "" else release.optString("body")
+                add(RemoteUpdate(version, notes.trim()))
+            }
         }
     }
 
     fun apkUrlFor(versionName: String): String {
         val cleanVersion = versionName.trim().removePrefix("v")
-        val channel = if (BuildConfig.DEBUG) "debug" else "release"
-        return "$RELEASE_DOWNLOAD_BASE_URL/v$cleanVersion/blbl-android-$cleanVersion-$channel.apk"
-    }
-
-    private data class VersionHeading(
-        val level: Int,
-        val versionName: String,
-    )
-
-    private fun parseVersionHeading(line: String): VersionHeading? {
-        val trimmed = line.trim()
-        val match = Regex("""^(#{1,6})\s+\[?v?([0-9]+(?:\.[0-9]+)*(?:[-+][A-Za-z0-9_.-]+)?)\]?(?:\s+.*)?$""").matchEntire(trimmed)
-            ?: return null
-        val level = match.groupValues[1].length
-        val versionName = match.groupValues[2].trim()
-        if (parseVersion(versionName) == null) return null
-        return VersionHeading(level = level, versionName = versionName)
+        return "$RELEASE_DOWNLOAD_BASE_URL/v$cleanVersion/blbl-android-$cleanVersion-release.apk"
     }
 
     fun isRemoteNewer(remoteVersionName: String, currentVersionName: String = BuildConfig.VERSION_NAME): Boolean {
@@ -204,7 +183,7 @@ object ApkUpdater {
 
     suspend fun downloadApkToCache(
         context: Context,
-        url: String = TEST_APK_URL,
+        url: String,
         onProgress: (Progress) -> Unit,
     ): File {
         onProgress(Progress.Connecting)
@@ -321,25 +300,18 @@ object ApkUpdater {
         return String.format(Locale.US, "%.2fGB", gb)
     }
 
+    private val versionPattern = Regex("""v?(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(?:-beta\.([1-9][0-9]{0,2}))?""")
+
     private fun parseVersion(raw: String): List<Int>? {
-        val cleaned = raw.trim().removePrefix("v")
-        val digitsOnly =
-            cleaned.takeWhile { ch ->
-                ch.isDigit() || ch == '.'
-            }
-        if (digitsOnly.isBlank()) return null
-        val parts = digitsOnly.split('.').filter { it.isNotBlank() }
-        if (parts.isEmpty()) return null
-        val nums = parts.map { it.toIntOrNull() ?: return null }
-        return nums
+        val parts = versionPattern.matchEntire(raw.trim())?.groupValues ?: return null
+        val stage = parts[4].ifEmpty { "999" }.toInt()
+        if (stage == 999 && parts[4].isNotEmpty()) return null
+        return listOf(parts[1].toInt(), parts[2].toInt(), parts[3].toInt(), stage)
     }
 
     private fun compareVersion(a: List<Int>, b: List<Int>): Int {
-        val max = maxOf(a.size, b.size)
-        for (i in 0 until max) {
-            val ai = a.getOrElse(i) { 0 }
-            val bi = b.getOrElse(i) { 0 }
-            if (ai != bi) return ai.compareTo(bi)
+        for (i in a.indices) {
+            if (a[i] != b[i]) return a[i].compareTo(b[i])
         }
         return 0
     }

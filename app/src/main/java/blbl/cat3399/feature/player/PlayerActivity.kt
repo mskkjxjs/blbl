@@ -27,7 +27,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.text.Cue
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -109,7 +111,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.abs
@@ -162,8 +163,6 @@ class PlayerActivity : BaseActivity() {
     internal var seekHintJob: kotlinx.coroutines.Job? = null
     internal var keyScrubEndJob: kotlinx.coroutines.Job? = null
     internal var videoShotPreviewHideJob: kotlinx.coroutines.Job? = null
-    internal val sponsorSubmitPanelState = SponsorSubmitPanelState()
-    internal var sponsorSubmitUploadJob: Job? = null
     internal var keyScrubPendingSeekToMs: Long? = null
     internal var scrubbing: Boolean = false
     internal var lastInteractionAtMs: Long = 0L
@@ -280,7 +279,11 @@ class PlayerActivity : BaseActivity() {
     internal var currentVideoDetail: VideoDetail? = null
     internal var subtitleAvailabilityKnown: Boolean = false
     internal var subtitleAvailable: Boolean = false
-    internal var subtitleConfig: MediaItem.SubtitleConfiguration? = null
+    internal var subtitleTimeline: SubtitleTimeline? = null
+    private var subtitleRenderJob: Job? = null
+    internal val captionView by lazy {
+        SubtitleView(this).also { binding.playerView.addView(it) }
+    }
     internal var subtitleItems: List<SubtitleItem> = emptyList()
     internal var subtitleLoadJob: Job? = null
     internal var lastAvailableQns: List<Int> = emptyList()
@@ -1152,7 +1155,6 @@ class PlayerActivity : BaseActivity() {
         initPlayerInfoPanel()
         initSidePanels()
         initBottomCardPanel()
-        initSponsorSubmitPanel()
 
         initControls(engine)
         applyOsdButtonsVisibility()
@@ -1486,7 +1488,6 @@ class PlayerActivity : BaseActivity() {
             }
         }
 
-        if (dispatchSponsorSubmitPanelKey(event)) return true
 
         if (isBottomCardPanelVisible()) {
             val focused = currentFocus
@@ -2013,9 +2014,9 @@ class PlayerActivity : BaseActivity() {
         seekHintJob?.cancel()
         keyScrubEndJob?.cancel()
         videoShotPreviewHideJob?.cancel()
-        sponsorSubmitUploadJob?.cancel()
         startupEnhancementJob?.cancel()
         startupEnhancementJob = null
+        subtitleRenderJob?.cancel()
         subtitleLoadJob?.cancel()
         subtitleLoadJob = null
         releaseTouchGestures()
@@ -2149,9 +2150,6 @@ class PlayerActivity : BaseActivity() {
         binding.btnAdvanced.setOnClickListener {
             toggleSettingsPanel()
         }
-        binding.btnClosePlayer.setOnClickListener {
-            binding.btnBack.performClick()
-        }
 
         installLikeButtonHoldInteraction()
         binding.btnLike.setOnClickListener { onLikeButtonClicked() }
@@ -2180,9 +2178,6 @@ class PlayerActivity : BaseActivity() {
             setControlsVisible(true)
         }
 
-        binding.btnSponsorSubmit.setOnClickListener {
-            openSponsorSubmitPanel()
-        }
 
         binding.btnDanmaku.setOnClickListener {
             setDanmakuEnabled(!session.danmaku.enabled)
@@ -2553,87 +2548,60 @@ class PlayerActivity : BaseActivity() {
             return
         }
         AppToast.show(this, "正在加载字幕")
-        startSubtitleLoad(
-            detail = detail,
-            bvid = bvid,
-            cid = cid,
-            expectedPlaybackToken = autoResumeToken,
-            enableWhenLoaded = true,
-            persistEnable = true,
-            showUnavailableToast = true,
-            reason = "manual",
-            exo = exo,
-        )
+        startSubtitleLoad(detail, bvid, cid, exo, manual = true)
     }
 
-    internal fun startSubtitleLoad(
-        detail: VideoDetail,
-        bvid: String,
-        cid: Long,
-        expectedPlaybackToken: Int,
-        enableWhenLoaded: Boolean,
-        persistEnable: Boolean,
-        showUnavailableToast: Boolean,
-        reason: String,
-        exo: ExoPlayer? = null,
-    ) {
-        if (subtitleLoadJob?.isActive == true) {
-            trace?.log("subtitle:load:skip", "reason=already_running")
-            return
-        }
-        subtitleLoadJob =
-            lifecycleScope.launch {
-                try {
-                    trace?.log("subtitle:load:start", "reason=$reason")
-                    val config =
-                        withContext(Dispatchers.IO) {
-                            prepareSubtitleConfig(detail, bvid, cid, currentAid, trace)
-                        }
-                    if (expectedPlaybackToken != autoResumeToken || currentBvid != bvid || currentCid != cid) {
-                        trace?.log("subtitle:load:skip", "reason=stale")
-                        return@launch
-                    }
-                    subtitleConfig = config
-                    subtitleAvailabilityKnown = true
-                    subtitleAvailable = config != null
-                    trace?.log("subtitle:load:done", "reason=$reason ok=${config != null}")
+    internal fun startSubtitleLoad(detail: VideoDetail, bvid: String, cid: Long, exo: ExoPlayer, manual: Boolean) {
+        subtitleLoadJob?.cancel()
+        val token = autoResumeToken
+        subtitleLoadJob = lifecycleScope.launch {
+            try {
+                val items = subtitleItems.ifEmpty {
+                    withContext(Dispatchers.IO) { fetchSubtitleItems(detail, bvid, cid, currentAid, trace) }
+                }
+                if (token != autoResumeToken || currentBvid != bvid || currentCid != cid) return@launch
+                subtitleItems = items
+                val chosen = pickSubtitleItem(items)
+                val timeline = chosen?.let { withContext(Dispatchers.IO) { downloadSubtitles(it) } }
+                if (token != autoResumeToken || currentBvid != bvid || currentCid != cid) return@launch
+                subtitleTimeline = timeline
+                subtitleAvailabilityKnown = true
+                subtitleAvailable = timeline != null
+                if (manual && timeline != null) {
+                    applySubtitleEnabledSetting(true, exo)
+                } else {
+                    if (manual) AppToast.show(this@PlayerActivity, "该视频暂无字幕")
+                    applySubtitleEnabled(exo)
                     updateSubtitleButton()
                     (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.let { refreshSettings(it) }
-                    if (config == null) {
-                        if (showUnavailableToast) AppToast.show(this@PlayerActivity, "该视频暂无字幕")
-                        return@launch
-                    }
-
-                    val activeExo = exo ?: (player as? ExoPlayerEngine)?.exoPlayer
-                    if (activeExo == null) return@launch
-                    if (enableWhenLoaded) {
-                        if (persistEnable) {
-                            applySubtitleEnabledSetting(true, activeExo)
-                        } else {
-                            applySubtitleEnabled(activeExo)
-                            updateSubtitleButton()
-                            (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.let { refreshSettings(it) }
-                        }
-                        reloadStream(keepPosition = true)
-                    } else {
-                        applySubtitleEnabled(activeExo)
-                    }
-                } catch (throwable: Throwable) {
-                    if (throwable is CancellationException) throw throwable
-                    trace?.log("subtitle:load:done", "reason=$reason ok=false")
-                    AppLog.w("Player", "load subtitle failed reason=$reason bvid=$bvid cid=$cid", throwable)
-                    if (showUnavailableToast) AppToast.show(this@PlayerActivity, "字幕加载失败")
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("Player", "字幕加载失败", e)
+                AppToast.show(this@PlayerActivity, "字幕加载失败，请重试")
             }
+        }
     }
 
     internal fun applySubtitleEnabled(exo: ExoPlayer) {
-        val disable = (!subtitleAvailable) || (!session.subtitleEnabled)
-        exo.trackSelectionParameters =
-            exo.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disable)
-                .build()
+        subtitleRenderJob?.cancel()
+        captionView.setCues(emptyList())
+        val timeline = subtitleTimeline ?: return
+        if (!session.subtitleEnabled) return
+        subtitleRenderJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                var previous: String? = null
+                while (isActive) {
+                    val text = timeline.textAt(exo.currentPosition)
+                    if (previous != text) {
+                        captionView.setCues(if (text.isEmpty()) emptyList() else listOf(Cue.Builder().setText(text).build()))
+                        previous = text
+                    }
+                    delay(50)
+                }
+            }
+        }
     }
 
     private fun Playable.Dash.shouldAttemptDolbyFallback(): Boolean =
@@ -3246,7 +3214,7 @@ class PlayerActivity : BaseActivity() {
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = pos.takeIf { keepPosition },
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -3264,7 +3232,7 @@ class PlayerActivity : BaseActivity() {
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = pos.takeIf { keepPosition },
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -3281,7 +3249,7 @@ class PlayerActivity : BaseActivity() {
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = pos.takeIf { keepPosition },
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -3307,44 +3275,18 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
-    internal suspend fun prepareSubtitleConfig(
-        detail: VideoDetail,
-        bvid: String,
-        cid: Long,
-        aid: Long?,
-        trace: PlaybackTrace?,
-    ): MediaItem.SubtitleConfiguration? {
-        trace?.log("subtitle:items:start")
-        val items = fetchSubtitleItems(detail, bvid, cid, aid, trace)
-        trace?.log("subtitle:items:done", "count=${items.size}")
-        subtitleItems = items
-        val chosen = pickSubtitleItem(items) ?: return null
-        trace?.log("subtitle:download:start", "lan=${chosen.lan}")
-        return buildSubtitleConfigFromItem(chosen, bvid, cid, trace)
-    }
-
-    private suspend fun buildSubtitleConfigFromItem(
-        item: SubtitleItem,
-        bvid: String,
-        cid: Long,
-        trace: PlaybackTrace? = null,
-    ): MediaItem.SubtitleConfiguration? {
-        val subtitleJson = runCatching { BiliClient.getJson(item.url) }.getOrNull() ?: return null
-        val body = subtitleJson.optJSONArray("body") ?: subtitleJson.optJSONObject("data")?.optJSONArray("body") ?: return null
-
-        val vtt = buildWebVtt(body)
-        if (vtt.isBlank()) return null
-
-        val safeLan = item.lan.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        val file = File(cacheDir, "sub_${bvid}_${cid}_${safeLan}.vtt")
-        runCatching { file.writeText(vtt, Charsets.UTF_8) }.getOrElse { return null }
-        trace?.log("subtitle:download:done", "vttBytes=${vtt.toByteArray(Charsets.UTF_8).size}")
-
-        return MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
-            .setMimeType(MimeTypes.TEXT_VTT)
-            .setLanguage(item.lan)
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-            .build()
+    private suspend fun downloadSubtitles(item: SubtitleItem): SubtitleTimeline? {
+        val json = BiliClient.getJson(item.url)
+        val body = json.optJSONArray("body") ?: json.optJSONObject("data")?.optJSONArray("body") ?: return null
+        val lines = (0 until body.length()).mapNotNull { i ->
+            val line = body.optJSONObject(i) ?: return@mapNotNull null
+            val start = line.optDouble("from", -1.0)
+            val end = line.optDouble("to", -1.0)
+            val text = line.optString("content", "").trim()
+            if (start < 0 || end <= start || text.isBlank()) return@mapNotNull null
+            SubtitleLine((start * 1000).toLong(), (end * 1000).toLong(), text)
+        }
+        return lines.takeIf { it.isNotEmpty() }?.let(::SubtitleTimeline)
     }
 
     private suspend fun fetchSubtitleItems(
@@ -3393,12 +3335,6 @@ class PlayerActivity : BaseActivity() {
             if (url.isBlank() || lan.isBlank()) return@mapNotNull null
             SubtitleItem(lan = lan, lanDoc = subtitle.languageDoc.ifBlank { lan }, url = normalizeUrl(url))
         }
-    }
-
-    internal suspend fun buildSubtitleConfigFromCurrentSelection(bvid: String, cid: Long): MediaItem.SubtitleConfiguration? {
-        if (bvid.isBlank() || cid <= 0) return null
-        val chosen = pickSubtitleItem(subtitleItems) ?: return null
-        return buildSubtitleConfigFromItem(chosen, bvid, cid)
     }
 
     internal data class DanmakuMeta(

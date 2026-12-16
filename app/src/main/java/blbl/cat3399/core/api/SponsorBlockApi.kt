@@ -4,10 +4,7 @@ import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
 
 object SponsorBlockApi {
@@ -42,32 +39,6 @@ object SponsorBlockApi {
     data class FetchResult(
         val state: FetchState,
         val segments: List<Segment> = emptyList(),
-        val detail: String? = null,
-    )
-
-    enum class SubmitState {
-        SUCCESS,
-        ERROR,
-    }
-
-    data class SubmitSegment(
-        val startMs: Long,
-        val endMs: Long,
-        val category: String,
-        val actionType: String = "skip",
-    )
-
-    data class SubmittedSegment(
-        val uuid: String?,
-        val startMs: Long,
-        val endMs: Long,
-        val category: String?,
-    )
-
-    data class SubmitResult(
-        val state: SubmitState,
-        val segments: List<SubmittedSegment> = emptyList(),
-        val httpCode: Int = 0,
         val detail: String? = null,
     )
 
@@ -123,79 +94,6 @@ object SponsorBlockApi {
             }
         logResult(safeBvid, cid, result)
         return result
-    }
-
-    suspend fun submitSkipSegments(
-        bvid: String,
-        cid: Long,
-        userId: String,
-        videoDurationMs: Long,
-        segments: List<SubmitSegment>,
-    ): SubmitResult {
-        val safeBvid = bvid.trim()
-        val safeUserId = userId.trim()
-        val validSegments =
-            segments.filter { segment ->
-                segment.startMs >= 0L &&
-                    segment.endMs > segment.startMs &&
-                    segment.category.trim().isNotBlank() &&
-                    segment.actionType.trim().isNotBlank()
-            }
-        if (safeBvid.isBlank() || cid <= 0L || safeUserId.length < 30 || validSegments.isEmpty()) {
-            return SubmitResult(state = SubmitState.ERROR, detail = "invalid_args")
-        }
-
-        val baseUrl = BiliClient.prefs.playerAutoSkipServerBaseUrl
-        val url = "$baseUrl/api/skipSegments"
-        val bodyText =
-            buildSubmitSkipSegmentsJson(
-                bvid = safeBvid,
-                cid = cid,
-                userId = safeUserId,
-                userAgent = "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}",
-                videoDurationMs = videoDurationMs,
-                segments = validSegments,
-            ).toString()
-        return runCatching {
-            BiliClient.requestStringResponse(
-                url = url,
-                method = "POST",
-                headers = sponsorBlockRequestHeaders(),
-                body = bodyText.toRequestBody("application/json; charset=utf-8".toMediaType()),
-                noCookies = true,
-            )
-        }.fold(
-            onSuccess = { response ->
-                if (!response.isSuccessful) {
-                    return SubmitResult(
-                        state = SubmitState.ERROR,
-                        httpCode = response.code,
-                        detail = "http_${response.code}: ${extractErrorMessage(response.body)}",
-                    ).also { logSubmitResult(safeBvid, cid, it) }
-                }
-                val parsed =
-                    runCatching { parseSubmitResponse(response.body) }
-                        .getOrElse { t ->
-                            return SubmitResult(
-                                state = SubmitState.ERROR,
-                                httpCode = response.code,
-                                detail = "parse:${t.message.orEmpty()}",
-                            ).also { logSubmitResult(safeBvid, cid, it) }
-                        }
-                SubmitResult(
-                    state = SubmitState.SUCCESS,
-                    segments = parsed,
-                    httpCode = response.code,
-                    detail = "base=$baseUrl",
-                ).also { logSubmitResult(safeBvid, cid, it) }
-            },
-            onFailure = { t ->
-                SubmitResult(
-                    state = SubmitState.ERROR,
-                    detail = "${t.javaClass.simpleName}:${t.message.orEmpty()} base=$baseUrl",
-                ).also { logSubmitResult(safeBvid, cid, it) }
-            },
-        )
     }
 
     private suspend fun querySkipSegments(bvid: String, cid: Long?, forceRefresh: Boolean): FetchResult {
@@ -291,15 +189,6 @@ object SponsorBlockApi {
         AppLog.i(TAG, "skipSegments bvid=$bvid cid=$cid state=${result.state.name.lowercase()} count=${result.segments.size} detail=$detail")
     }
 
-    private fun logSubmitResult(bvid: String, cid: Long, result: SubmitResult) {
-        val detail = result.detail?.takeIf { it.isNotBlank() } ?: "-"
-        AppLog.i(
-            TAG,
-            "submitSkipSegments bvid=$bvid cid=$cid state=${result.state.name.lowercase()} " +
-                "http=${result.httpCode} count=${result.segments.size} detail=$detail",
-        )
-    }
-
     private fun requestScopeLabel(cid: Long?): String = if (cid != null && cid > 0L) "cid=$cid" else "cid=all"
 
     private fun requestDetail(cid: Long?, baseUrl: String): String = "${requestScopeLabel(cid)} base=$baseUrl"
@@ -330,73 +219,6 @@ object SponsorBlockApi {
             put("X-Ext-Version", "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}")
             if (forceRefresh) put("X-Skip-Cache", "1")
         }
-
-    internal fun buildSubmitSkipSegmentsJson(
-        bvid: String,
-        cid: Long,
-        userId: String,
-        userAgent: String,
-        videoDurationMs: Long,
-        segments: List<SubmitSegment>,
-    ): JSONObject =
-        JSONObject()
-            .put("videoID", bvid)
-            .put("cid", cid.toString())
-            .put("userID", userId)
-            .put("userAgent", userAgent)
-            .put("videoDuration", videoDurationMs.coerceAtLeast(0L) / 1000.0)
-            .put(
-                "segments",
-                JSONArray().also { arr ->
-                    for (segment in segments) {
-                        arr.put(
-                            JSONObject()
-                                .put(
-                                    "segment",
-                                    JSONArray()
-                                        .put(segment.startMs.coerceAtLeast(0L) / 1000.0)
-                                        .put(segment.endMs.coerceAtLeast(0L) / 1000.0),
-                                )
-                                .put("category", segment.category.trim())
-                                .put("actionType", segment.actionType.trim()),
-                        )
-                    }
-                },
-            )
-
-    internal fun parseSubmitResponse(raw: String): List<SubmittedSegment> {
-        val arr = JSONArray(raw)
-        val out = ArrayList<SubmittedSegment>(arr.length())
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val uuid = obj.optString("UUID", "").trim().takeIf { it.isNotBlank() }
-            val category = obj.optString("category", "").trim().takeIf { it.isNotBlank() }
-            val segmentArr = obj.optJSONArray("segment") ?: continue
-            if (segmentArr.length() < 2) continue
-            val startSec = segmentArr.optDouble(0, Double.NaN)
-            val endSec = segmentArr.optDouble(1, Double.NaN)
-            if (!startSec.isFinite() || !endSec.isFinite()) continue
-            out.add(
-                SubmittedSegment(
-                    uuid = uuid,
-                    startMs = (startSec * 1000.0).toLong().coerceAtLeast(0L),
-                    endMs = (endSec * 1000.0).toLong().coerceAtLeast(0L),
-                    category = category,
-                ),
-            )
-        }
-        return out
-    }
-
-    private fun extractErrorMessage(raw: String): String {
-        val text = raw.trim()
-        if (text.isBlank()) return ""
-        val obj = runCatching { JSONObject(text) }.getOrNull()
-        val message =
-            obj?.optString("message", "")?.trim()?.takeIf { it.isNotBlank() }
-                ?: obj?.optString("error", "")?.trim()?.takeIf { it.isNotBlank() }
-        return message ?: text.take(200)
-    }
 
     internal fun parseSkipSegments(raw: String): List<Segment> {
         val arr = JSONArray(raw)

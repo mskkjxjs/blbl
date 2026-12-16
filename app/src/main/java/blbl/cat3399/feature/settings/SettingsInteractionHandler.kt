@@ -217,7 +217,7 @@ class SettingsInteractionHandler(
     private fun showConfigTransferDialog() {
         AppPopup.custom(
             context = activity,
-            title = "导出/入配置",
+            title = "导入与导出设置",
             cancelable = true,
             actions =
                 listOf(
@@ -664,6 +664,15 @@ class SettingsInteractionHandler(
                 )
             }
 
+            SettingId.UpdateChannel -> {
+                prefs.includeBetaUpdates = !prefs.includeBetaUpdates
+                testUpdateCheckJob?.cancel()
+                state.testUpdateCheckState = TestUpdateCheckState.Idle
+                state.testUpdateCheckedAtMs = -1L
+                renderer.refreshSection(entry.id)
+                ensureTestUpdateChecked(force = true)
+            }
+
             SettingId.AutoUpdateCheckEnabled -> {
                 prefs.autoUpdateCheckEnabled = !prefs.autoUpdateCheckEnabled
                 AppToast.show(activity, "自动检查更新：${if (prefs.autoUpdateCheckEnabled) "开" else "关"}")
@@ -688,6 +697,29 @@ class SettingsInteractionHandler(
                 prefs.tabSwitchFollowsFocus = !prefs.tabSwitchFollowsFocus
                 AppToast.show(activity, "tab跟随焦点切换：${if (prefs.tabSwitchFollowsFocus) "开" else "关"}")
                 renderer.refreshSection(entry.id)
+            }
+
+            SettingId.SearchHot -> {
+                prefs.showSearchHot = !prefs.showSearchHot
+                renderer.refreshSection(entry.id)
+            }
+
+            SettingId.SidebarSections -> {
+                val options = MainRootNavRegistry.optionalSpecs()
+                val hidden = prefs.hiddenSidebarKeys
+                AppPopup.multiChoice(
+                    context = activity,
+                    title = "显示侧栏分区（首页常驻）",
+                    items = options.map { activity.getString(it.titleRes) },
+                    checked = BooleanArray(options.size) { options[it].key !in hidden },
+                    onChanged = { checked ->
+                        prefs.hiddenSidebarKeys = options.filterIndexed { i, _ -> !checked[i] }.map { it.key }
+                        if (options.any { it.startupPageKey == prefs.startupPage && it.key in prefs.hiddenSidebarKeys }) {
+                            prefs.startupPage = AppPrefs.STARTUP_PAGE_HOME
+                        }
+                    },
+                    onDismiss = { renderer.refreshSection(entry.id) },
+                )
             }
 
             SettingId.MainAutoHideSidebarOnEnterContent -> {
@@ -739,7 +771,7 @@ class SettingsInteractionHandler(
 
             SettingId.StartupPage -> {
                 val options =
-                    MainRootNavRegistry.startupSpecs().map { spec ->
+                    MainRootNavRegistry.enabledStartupSpecs().map { spec ->
                         (spec.startupPageKey ?: AppPrefs.STARTUP_PAGE_HOME) to activity.getString(spec.titleRes)
                     }
                 showChoiceDialog(
@@ -1432,7 +1464,6 @@ class SettingsInteractionHandler(
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_COIN to "投币",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_FAV to "收藏",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_LIST_PANEL to "列表面板",
-                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_SPONSOR_SUBMIT to "上传广告片段",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_ADVANCED to "更多设置",
                     )
                 showChoiceDialog(
@@ -1695,9 +1726,7 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_FAV to "收藏",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_LIST_PANEL to "列表",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_PARTS_PANEL to "合集/分P",
-                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT to "上传广告片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
-                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER to "关闭播放器",
             )
         val keys = options.map { it.first }
         val labels = options.map { it.second }.toTypedArray()

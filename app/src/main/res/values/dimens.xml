@@ -20,13 +20,11 @@
     <!-- Sidebar nav item -->
     <dimen name="sidebar_nav_card_margin_v">2dp</dimen>
     <dimen name="sidebar_nav_card_margin_h">6dp</dimen>
-    <dimen name="sidebar_nav_container_padding_v">8dp</dimen>
-    <dimen name="sidebar_nav_icon_size">32dp</dimen>
+    <dimen name="sidebar_nav_container_padding_v">4dp</dimen>
+    <dimen name="sidebar_nav_icon_size">28dp</dimen>
     <dimen name="sidebar_nav_label_margin_top">4dp</dimen>
     <dimen name="sidebar_nav_label_text_size">14sp</dimen>
-    <dimen name="sidebar_nav_item_height_default">48dp</dimen>
-    <dimen name="sidebar_nav_item_height_selected">84dp</dimen>
-    <dimen name="sidebar_nav_item_height_labeled">72dp</dimen>
+    <dimen name="sidebar_nav_item_height_labeled">64dp</dimen>
 
     <!-- Video card -->
     <dimen name="video_card_margin">8dp</dimen>
@@ -52,10 +50,6 @@
     <!-- Player: bottom recommend panel -->
     <dimen name="player_recommend_card_width">260dp</dimen>
     <dimen name="player_recommend_card_margin">6dp</dimen>
-    <dimen name="player_sponsor_submit_thumb_height">220dp</dimen>
-    <dimen name="player_sponsor_submit_timeline_height">62dp</dimen>
-    <dimen name="player_sponsor_submit_button_min_width">124dp</dimen>
-    <dimen name="player_sponsor_submit_button_height">44dp</dimen>
 
     <!-- Video detail: header -->
     <dimen name="video_detail_header_cover_width">480dp</dimen>

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/card"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="@dimen/sidebar_nav_item_height_labeled"
     android:layout_marginVertical="@dimen/sidebar_nav_card_margin_v"
     android:layout_marginHorizontal="@dimen/sidebar_nav_card_margin_h"
     android:clickable="true"
@@ -18,7 +18,7 @@
     <LinearLayout
         android:id="@+id/container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingVertical="@dimen/sidebar_nav_container_padding_v">
@@ -37,7 +37,6 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/blblOnPageBackdrop"
-            android:textSize="@dimen/sidebar_nav_label_text_size"
-            android:visibility="gone" />
+            android:textSize="@dimen/sidebar_nav_label_text_size" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

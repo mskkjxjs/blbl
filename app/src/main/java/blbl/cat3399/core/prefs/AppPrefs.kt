@@ -128,6 +128,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, value).apply()
 
+    var includeBetaUpdates: Boolean
+        get() = prefs.getBoolean(KEY_INCLUDE_BETA, blbl.cat3399.BuildConfig.VERSION_NAME.contains("-beta."))
+        set(value) = prefs.edit().putBoolean(KEY_INCLUDE_BETA, value).apply()
+
     var autoUpdateCheckEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, value).apply()
@@ -608,24 +612,6 @@ class AppPrefs(context: Context) {
             }
         }
 
-    var sponsorBlockPrivateUserId: String
-        get() {
-            val cached =
-                prefs.getString(KEY_SPONSOR_BLOCK_PRIVATE_USER_ID, null)
-                    ?.trim()
-                    ?.takeIf { isValidSponsorBlockPrivateUserId(it) }
-            if (cached != null) return cached
-            val generated = generateSponsorBlockPrivateUserId()
-            prefs.edit().putString(KEY_SPONSOR_BLOCK_PRIVATE_USER_ID, generated).apply()
-            return generated
-        }
-        set(value) {
-            val normalized = value.trim()
-            if (isValidSponsorBlockPrivateUserId(normalized)) {
-                prefs.edit().putString(KEY_SPONSOR_BLOCK_PRIVATE_USER_ID, normalized).apply()
-            }
-        }
-
     var playerOpenDetailBeforePlay: Boolean
         get() = prefs.getBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, value).apply()
@@ -641,6 +627,14 @@ class AppPrefs(context: Context) {
     var tabSwitchFollowsFocus: Boolean
         get() = prefs.getBoolean(KEY_TAB_SWITCH_FOLLOWS_FOCUS, true)
         set(value) = prefs.edit().putBoolean(KEY_TAB_SWITCH_FOLLOWS_FOCUS, value).apply()
+
+    var hiddenSidebarKeys: List<String>
+        get() = loadStringList(KEY_HIDDEN_SIDEBAR)
+        set(value) = saveStringList(KEY_HIDDEN_SIDEBAR, value)
+
+    var showSearchHot: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_SEARCH_HOT, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_SEARCH_HOT, value).apply()
 
     var mainAutoHideSidebarOnEnterContent: Boolean
         get() = prefs.getBoolean(KEY_MAIN_AUTO_HIDE_SIDEBAR_ON_ENTER_CONTENT, false)
@@ -726,7 +720,6 @@ class AppPrefs(context: Context) {
                 PLAYER_DOWN_KEY_OSD_FOCUS_COIN,
                 PLAYER_DOWN_KEY_OSD_FOCUS_FAV,
                 PLAYER_DOWN_KEY_OSD_FOCUS_LIST_PANEL,
-                PLAYER_DOWN_KEY_OSD_FOCUS_SPONSOR_SUBMIT,
                 PLAYER_DOWN_KEY_OSD_FOCUS_ADVANCED,
                 -> normalized
 
@@ -748,7 +741,6 @@ class AppPrefs(context: Context) {
                     PLAYER_DOWN_KEY_OSD_FOCUS_COIN,
                     PLAYER_DOWN_KEY_OSD_FOCUS_FAV,
                     PLAYER_DOWN_KEY_OSD_FOCUS_LIST_PANEL,
-                    PLAYER_DOWN_KEY_OSD_FOCUS_SPONSOR_SUBMIT,
                     PLAYER_DOWN_KEY_OSD_FOCUS_ADVANCED,
                     -> value
 
@@ -1177,6 +1169,7 @@ class AppPrefs(context: Context) {
         private const val KEY_MAIN_MY_VISIBLE_TABS = "main_my_visible_tabs"
         private const val KEY_FOLLOWING_LIST_ORDER = "following_list_order"
         private const val KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED = "dynamic_following_recent_update_dot_enabled"
+        private const val KEY_INCLUDE_BETA = "include_beta_updates"
         private const val KEY_AUTO_UPDATE_CHECK_ENABLED = "auto_update_check_enabled"
         private const val KEY_AUTO_UPDATE_IGNORED_VERSION_NAME = "auto_update_ignored_version_name"
         private const val KEY_IMAGE_QUALITY = "image_quality"
@@ -1231,11 +1224,12 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_AUTO_SKIP_SEGMENTS_ENABLED = "player_auto_skip_segments_enabled"
         private const val KEY_PLAYER_AUTO_SKIP_SEGMENT_CATEGORIES = "player_auto_skip_segment_categories"
         private const val KEY_PLAYER_AUTO_SKIP_SERVER_BASE_URL = "player_auto_skip_server_base_url"
-        private const val KEY_SPONSOR_BLOCK_PRIVATE_USER_ID = "sponsor_block_private_user_id"
         private const val KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY = "player_open_detail_before_play"
         private const val KEY_FULLSCREEN = "fullscreen_enabled"
         private const val KEY_AVOID_DISPLAY_CUTOUT = "avoid_display_cutout"
         private const val KEY_TAB_SWITCH_FOLLOWS_FOCUS = "tab_switch_follows_focus"
+        private const val KEY_HIDDEN_SIDEBAR = "hidden_sidebar_keys"
+        private const val KEY_SHOW_SEARCH_HOT = "show_search_hot"
         private const val KEY_MAIN_AUTO_HIDE_SIDEBAR_ON_ENTER_CONTENT = "main_auto_hide_sidebar_on_enter_content"
         private const val KEY_MAIN_BACK_FOCUS_SCHEME = "main_back_focus_scheme"
         private const val KEY_VIDEO_CARD_LONG_PRESS_ACTION = "video_card_long_press_action"
@@ -1275,7 +1269,6 @@ class AppPrefs(context: Context) {
                 KEY_BILI_TICKET_CHECKED_EPOCH_DAY,
                 KEY_GAIA_VGATE_V_VOUCHER,
                 KEY_GAIA_VGATE_V_VOUCHER_SAVED_AT_MS,
-                KEY_SPONSOR_BLOCK_PRIVATE_USER_ID,
             )
 
         private val NORMAL_SETTING_KEYS: Set<String> =
@@ -1291,6 +1284,7 @@ class AppPrefs(context: Context) {
                 KEY_MAIN_MY_VISIBLE_TABS,
                 KEY_FOLLOWING_LIST_ORDER,
                 KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED,
+                KEY_INCLUDE_BETA,
                 KEY_AUTO_UPDATE_CHECK_ENABLED,
                 KEY_UA,
                 KEY_API_SOURCE,
@@ -1368,6 +1362,8 @@ class AppPrefs(context: Context) {
                 KEY_FULLSCREEN,
                 KEY_AVOID_DISPLAY_CUTOUT,
                 KEY_TAB_SWITCH_FOLLOWS_FOCUS,
+                KEY_HIDDEN_SIDEBAR,
+                KEY_SHOW_SEARCH_HOT,
                 KEY_MAIN_AUTO_HIDE_SIDEBAR_ON_ENTER_CONTENT,
                 KEY_MAIN_BACK_FOCUS_SCHEME,
                 KEY_VIDEO_CARD_LONG_PRESS_ACTION,
@@ -1528,9 +1524,7 @@ class AppPrefs(context: Context) {
         const val PLAYER_OSD_BTN_FAV = "fav"
         const val PLAYER_OSD_BTN_LIST_PANEL = "list_panel"
         const val PLAYER_OSD_BTN_PARTS_PANEL = "parts_panel"
-        const val PLAYER_OSD_BTN_SPONSOR_SUBMIT = "sponsor_submit"
         const val PLAYER_OSD_BTN_ADVANCED = "advanced"
-        const val PLAYER_OSD_BTN_CLOSE_PLAYER = "close_player"
 
         val DEFAULT_PLAYER_OSD_BUTTONS: List<String> =
             listOf(
@@ -1541,12 +1535,10 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_COMMENTS,
                 PLAYER_OSD_BTN_QUICK_SPEED,
                 PLAYER_OSD_BTN_DETAIL,
-                PLAYER_OSD_BTN_SPONSOR_SUBMIT,
                 PLAYER_OSD_BTN_UP,
                 PLAYER_OSD_BTN_LIST_PANEL,
                 PLAYER_OSD_BTN_PARTS_PANEL,
                 PLAYER_OSD_BTN_ADVANCED,
-                PLAYER_OSD_BTN_CLOSE_PLAYER,
             )
 
         private val PLAYER_OSD_BUTTON_KEYS: Set<String> =
@@ -1565,9 +1557,7 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_FAV,
                 PLAYER_OSD_BTN_LIST_PANEL,
                 PLAYER_OSD_BTN_PARTS_PANEL,
-                PLAYER_OSD_BTN_SPONSOR_SUBMIT,
                 PLAYER_OSD_BTN_ADVANCED,
-                PLAYER_OSD_BTN_CLOSE_PLAYER,
             )
 
         const val PLAYER_DOWN_KEY_OSD_FOCUS_PREV = "prev"
@@ -1582,7 +1572,6 @@ class AppPrefs(context: Context) {
         const val PLAYER_DOWN_KEY_OSD_FOCUS_COIN = "coin"
         const val PLAYER_DOWN_KEY_OSD_FOCUS_FAV = "fav"
         const val PLAYER_DOWN_KEY_OSD_FOCUS_LIST_PANEL = "list_panel"
-        const val PLAYER_DOWN_KEY_OSD_FOCUS_SPONSOR_SUBMIT = "sponsor_submit"
         const val PLAYER_DOWN_KEY_OSD_FOCUS_ADVANCED = "advanced"
 
         private const val PLAYER_DOWN_KEY_OSD_FOCUS_RECOMMEND_LEGACY = "recommend"
@@ -1594,21 +1583,6 @@ class AppPrefs(context: Context) {
             val md5 = java.security.MessageDigest.getInstance("MD5").digest(bytes)
             val hex = buildString(md5.size * 2) { md5.forEach { append(String.format(java.util.Locale.US, "%02x", it)) } }
             return "XY${hex[2]}${hex[12]}${hex[22]}$hex"
-        }
-
-        private fun isValidSponsorBlockPrivateUserId(text: String): Boolean {
-            val value = text.trim()
-            return value.length >= 30 && value.none { it.isWhitespace() }
-        }
-
-        private fun generateSponsorBlockPrivateUserId(): String {
-            val alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-            val random = java.security.SecureRandom()
-            return buildString(40) {
-                repeat(40) {
-                    append(alphabet[random.nextInt(alphabet.length)])
-                }
-            }
         }
 
         private fun isValidUuid(text: String): Boolean {

@@ -43,7 +43,7 @@ object MainRootNavRegistry {
             RootNavSpec(
                 navId = SidebarNavAdapter.ID_HOME,
                 key = "home",
-                titleRes = R.string.tab_recommend,
+                titleRes = R.string.sidebar_home,
                 iconRes = R.drawable.ic_nav_home,
                 startupPageKey = AppPrefs.STARTUP_PAGE_HOME,
                 matchesFragment = { it is HomeFragment },
@@ -102,9 +102,12 @@ object MainRootNavRegistry {
             ),
         )
 
-    fun enabledSpecs(): List<RootNavSpec> = specs.filter { it.isEnabled() }
+    fun optionalSpecs(): List<RootNavSpec> = specs.filter { it.navId != SidebarNavAdapter.ID_HOME }
 
-    fun startupSpecs(): List<RootNavSpec> = specs.filter { it.startupPageKey != null }
+    fun enabledSpecs(): List<RootNavSpec> {
+        val hidden = BiliClient.prefs.hiddenSidebarKeys
+        return specs.filter { it.navId == SidebarNavAdapter.ID_HOME || (it.key !in hidden && it.isEnabled()) }
+    }
 
     fun enabledStartupSpecs(): List<RootNavSpec> = enabledSpecs().filter { it.startupPageKey != null }
 
@@ -124,14 +127,14 @@ object MainRootNavRegistry {
     }
 
     fun startupTitle(context: Context, startupPageKey: String): String {
-        return startupSpecs().firstOrNull { it.startupPageKey == startupPageKey }
+        return enabledStartupSpecs().firstOrNull { it.startupPageKey == startupPageKey }
             ?.let { context.getString(it.titleRes) }
-            ?: context.getString(R.string.tab_recommend)
+            ?: context.getString(R.string.sidebar_home)
     }
 
     fun specForNavId(navId: Int): RootNavSpec? = specs.firstOrNull { it.navId == navId }
 
-    fun enabledSpecForNavId(navId: Int): RootNavSpec? = specForNavId(navId)?.takeIf { it.isEnabled() }
+    fun enabledSpecForNavId(navId: Int): RootNavSpec? = enabledSpecs().firstOrNull { it.navId == navId }
 
     fun rootNavIds(): IntArray = enabledSpecs().map { it.navId }.toIntArray()
 

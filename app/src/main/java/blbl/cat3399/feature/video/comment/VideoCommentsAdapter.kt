@@ -21,6 +21,7 @@ import blbl.cat3399.databinding.ItemPlayerCommentBinding
 
 internal class VideoCommentsAdapter(
     private val expandedRpids: MutableSet<Long>,
+    private val onReply: (VideoCommentItem) -> Unit,
     private val onClick: (VideoCommentItem) -> Unit,
     private val onTouchClick: (VideoCommentItem) -> Unit = {},
     private val onPictureClick: (VideoCommentItem, Int) -> Unit,
@@ -90,6 +91,7 @@ internal class VideoCommentsAdapter(
                         ?: position
                 notifyItemChanged(pos)
             },
+            onReply = onReply,
             onClick = onClick,
             onTouchClick = onTouchClick,
             onPictureClick = onPictureClick,
@@ -117,6 +119,7 @@ internal class VideoCommentsAdapter(
             item: VideoCommentItem,
             isExpanded: Boolean,
             onExpand: (Long) -> Unit,
+            onReply: (VideoCommentItem) -> Unit,
             onClick: (VideoCommentItem) -> Unit,
             onTouchClick: (VideoCommentItem) -> Unit,
             onPictureClick: (VideoCommentItem, Int) -> Unit,
@@ -138,6 +141,7 @@ internal class VideoCommentsAdapter(
             )
             binding.tvUpBadge.visibility = if (item.isUp) View.VISIBLE else View.GONE
             binding.tvTime.text = Format.pubDateText(item.ctimeSec)
+            binding.btnReply.setOnClickListener { onReply(item) }
             val hasLikes = item.likeCount > 0L
             binding.ivLike.visibility = if (hasLikes) View.VISIBLE else View.GONE
             binding.tvLike.text = if (hasLikes) Format.count(item.likeCount) else ""

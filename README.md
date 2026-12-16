@@ -71,7 +71,15 @@
 
 ## 更新
 
-应用内更新使用本仓库的更新日志与 Release 安装包。也可以前往 [Releases](https://github.com/mskkjxjs/blbl/releases) 下载由 GitHub Actions 构建的安装包。
+在“设置 → 关于应用 → 更新通道”选择“仅正式版”或“正式版和测试版”。首次安装测试版默认接收两个通道，正式版默认只接收正式版。手动选择会保留。切回仅正式版后，等待同版本或更高版本的正式版即可覆盖安装，无需卸载。
+
+应用从 [GitHub Releases](https://github.com/mskkjxjs/blbl/releases) 获取更新说明和安装包。测试版与正式版共用正式签名和包名。开发调试包不参与升级。
+
+### 构建和发布
+
+运行 Android Release 工作流，输入版本号，例如 `0.2.7-beta.1`、`0.2.7-beta.2`、`0.2.7`。主、次、补丁版本各为 0 到 99，测试序号为 1 到 998，正式版保留序号 999。每次分发新包都要递增版本号。
+
+默认仅生成 Actions 构建产物。勾选 publish 后才创建 GitHub Release。测试版自动标记为预发布，不更新 R2 正式版链接。正式发布时同步维护主分支 CHANGELOG.md，便于旧版本发现更新。
 
 ## GitHub Actions
 

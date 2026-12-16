@@ -107,7 +107,6 @@ internal interface PlayerTouchGestureHost {
         get() = false
     val isBottomCardPanelVisible: Boolean
     val isCommentImageViewerVisible: Boolean
-    val isSponsorSubmitPanelVisible: Boolean
         get() = false
     val seekDelegate: PlayerTouchSeekDelegate?
         get() = null
@@ -168,8 +167,6 @@ private class VodPlayerTouchHost(
         get() = playerActivity.isBottomCardPanelVisible()
     override val isCommentImageViewerVisible: Boolean
         get() = playerActivity.isCommentImageViewerVisible()
-    override val isSponsorSubmitPanelVisible: Boolean
-        get() = playerActivity.isSponsorSubmitPanelVisible()
     override val seekDelegate: PlayerTouchSeekDelegate
         get() = this
     override val boostDelegate: PlayerTouchBoostDelegate
@@ -929,7 +926,6 @@ internal class PlayerTouchController(
                 !host.controlsVisibleForTouch &&
                 !host.isBottomCardPanelVisible &&
                 !host.isCommentImageViewerVisible &&
-                !host.isSponsorSubmitPanelVisible &&
                 !host.isSidePanelVisible
         overlayBinding.btnTouchQuickSpeed.visibility = if (visible) View.VISIBLE else View.GONE
         overlayBinding.btnTouchQuickSpeed.imageTintList =
@@ -952,7 +948,6 @@ internal class PlayerTouchController(
                 !host.controlsVisibleForTouch &&
                 !host.isBottomCardPanelVisible &&
                 !host.isCommentImageViewerVisible &&
-                !host.isSponsorSubmitPanelVisible &&
                 (!host.isSidePanelVisible || commentsVisible)
         overlayBinding.btnTouchComments.visibility = if (visible) View.VISIBLE else View.GONE
         overlayBinding.btnTouchComments.contentDescription =

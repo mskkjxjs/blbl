@@ -56,10 +56,24 @@ class SearchInteractor(
         renderer.focusSuggestionAfterRemoval(position)
     }
 
-    fun loadHotAndDefault() {
+    private var hotEnabled: Boolean? = null
+
+    fun syncHotPreference() {
+        val enabled = BiliClient.prefs.showSearchHot
+        if (enabled == hotEnabled) return
+        hotEnabled = enabled
+        if (!enabled) {
+            state.defaultHint = null
+            state.hotKeywords = emptyList()
+            renderer.updateHotUi(emptyList())
+            renderer.updateQueryUi()
+            return
+        }
+        renderer.updateHotUi(state.hotKeywords)
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
                 val hint = BiliApi.searchDefaultText()
+                if (!BiliClient.prefs.showSearchHot) return@launch
                 state.defaultHint = hint
                 renderer.updateQueryUi()
             }
@@ -71,6 +85,7 @@ class SearchInteractor(
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
                 val hot = BiliApi.searchHot(limit = 12)
+                if (!BiliClient.prefs.showSearchHot) return@launch
                 state.hotKeywords = hot
                 renderer.updateHotUi(hot)
             }.onFailure {

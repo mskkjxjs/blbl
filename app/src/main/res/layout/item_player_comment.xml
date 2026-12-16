@@ -130,6 +130,17 @@
                 android:textSize="@dimen/player_comment_meta_text_size"
                 android:visibility="gone" />
 
+            <TextView
+                android:id="@+id/btn_reply"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/blblFocusBgRound"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="8dp"
+                android:text="回复"
+                android:textColor="?attr/blblAccent"
+                android:textSize="@dimen/player_comment_meta_text_size" />
         </LinearLayout>
 
         <TextView

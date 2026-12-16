@@ -138,13 +138,6 @@ private fun PlayerActivity.startPostFirstFrameEnhancements(
             try {
                 if (!awaitFirstFrameForStartupEnhancements(engine, playbackToken)) return@launch
                 trace?.log("enhance:start")
-                val subtitleSkipReason =
-                    when {
-                        !engine.capabilities.subtitlesSupported -> "unsupported"
-                        subtitleAvailabilityKnown -> "already_known"
-                        else -> "defer_until_requested"
-                    }
-                trace?.log("subtitle:skip", "reason=$subtitleSkipReason")
                 loadVideoShotAfterFirstFrame(bvid = bvid, cid = cid, playbackToken = playbackToken)
                 trace?.log("enhance:done")
             } catch (throwable: Throwable) {
@@ -198,7 +191,7 @@ internal fun PlayerActivity.resetPlaybackStateForNewMedia(
     currentVideoDetail = null
     subtitleAvailabilityKnown = false
     subtitleAvailable = false
-    subtitleConfig = null
+    subtitleTimeline = null
     subtitleItems = emptyList()
     lastAvailableQns = emptyList()
     lastAvailableAudioIds = emptyList()
@@ -211,10 +204,6 @@ internal fun PlayerActivity.resetPlaybackStateForNewMedia(
     holdScrubPreviewPosMs = null
     scrubbing = false
     resetBufferingOverlayState()
-    subtitleAvailabilityKnown = false
-    subtitleAvailable = false
-    subtitleConfig = null
-    subtitleItems = emptyList()
     setUpQuickCardOwner(mid = 0L, name = null, avatar = null, followed = null)
     danmakuShield = null
     cancelDanmakuLoading(reason = "new_media")
@@ -279,7 +268,6 @@ internal fun PlayerActivity.resetPlaybackStateForNewMedia(
     binding.commentsPanel.visibility = View.GONE
     binding.playerInfoPanel.visibility = View.GONE
     hideBottomCardPanel(finalizeOverlaySession = false)
-    hideSponsorSubmitPanel(restorePlayback = false)
     menuRevealedPanelSessionActive = false
     val commentViews = binding.videoCommentsPanelContent()
     commentViews.recyclerComments.visibility = View.VISIBLE
@@ -510,18 +498,6 @@ internal fun PlayerActivity.startPlayback(
                             .also { trace?.log("danmakuMeta:done", "segTotal=${it.segmentTotal} segMs=${it.segmentSizeMs}") }
                     }.also(startupJobs::add)
                 val subtitleSupported = engine.capabilities.subtitlesSupported
-                val subJob =
-                    if (subtitleSupported && session.subtitleEnabled) {
-                        async(Dispatchers.IO) {
-                            trace?.log("subtitle:start", "reason=start_enabled")
-                            prepareSubtitleConfig(detail, resolvedBvid, cid, currentAid, trace)
-                                .also { trace?.log("subtitle:done", "reason=start_enabled ok=${it != null}") }
-                        }
-                            .also(startupJobs::add)
-                    } else {
-                        null
-                    }
-
                 trace?.log("playurl:await")
                 val (playStream, playable) = playJob.await().getOrThrow()
                 trace?.log("playurl:awaitDone")
@@ -549,14 +525,8 @@ internal fun PlayerActivity.startPlayback(
                 lastAvailableQns = parseDashVideoQnList(playStream)
                 lastAvailableAudioIds = parseDashAudioIdList(playStream, constraints = playbackConstraints)
                 logPlayUrlTrackSummary(source = "start", stream = playStream, constraints = playbackConstraints)
-                if (subtitleSupported && session.subtitleEnabled) {
-                    trace?.log("subtitle:await", "reason=start_enabled")
-                    subtitleConfig = subJob?.await()
-                    trace?.log("subtitle:awaitDone", "reason=start_enabled ok=${subtitleConfig != null}")
-                    subtitleAvailabilityKnown = true
-                    subtitleAvailable = subtitleConfig != null
-                } else if (!subtitleSupported) {
-                    subtitleConfig = null
+                if (!subtitleSupported) {
+                    subtitleTimeline = null
                     subtitleAvailabilityKnown = true
                     subtitleAvailable = false
                 }
@@ -577,7 +547,7 @@ internal fun PlayerActivity.startPlayback(
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = initialPositionMs,
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -596,7 +566,7 @@ internal fun PlayerActivity.startPlayback(
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = initialPositionMs,
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -614,7 +584,7 @@ internal fun PlayerActivity.startPlayback(
                         engine.setSource(
                             PlaybackSource.Vod(
                                 playable = playable,
-                                subtitle = subtitleConfig,
+                                subtitle = null,
                                 durationMs = currentViewDurationMs,
                                 initialPositionMs = initialPositionMs,
                                 seamlessQualitySwitchEnabled = session.seamlessQualitySwitchEnabled && !seamlessQualitySwitchDisabledForPlayback,
@@ -626,6 +596,9 @@ internal fun PlayerActivity.startPlayback(
                 schedulePlayUrlAutoRefresh(playable, reason = "start_playback")
                 trace?.log("player:prepare")
                 engine.prepare()
+                if (subtitleSupported && session.subtitleEnabled && engine is ExoPlayerEngine) {
+                    startSubtitleLoad(detail, resolvedBvid, cid, engine.exoPlayer, manual = false)
+                }
                 trace?.log("player:playWhenReady")
                 engine.playWhenReady = pendingPlayWhenReady ?: true
                 updateSubtitleButton()

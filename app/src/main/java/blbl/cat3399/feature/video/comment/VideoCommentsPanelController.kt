@@ -1,6 +1,11 @@
 package blbl.cat3399.feature.video.comment
 
 import android.content.Context
+import android.widget.EditText
+import androidx.appcompat.app.AlertDialog
+import blbl.cat3399.core.api.VideoApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
@@ -159,7 +164,91 @@ internal class VideoCommentsPanelController(
         return false
     }
 
+    private var composer: AlertDialog? = null
+
+    private fun composeComment(target: VideoCommentItem?) {
+        if (!isActive() || composer != null) return
+        val oid = oidProvider()?.takeIf { it > 0L } ?: return
+        if (!BiliClient.cookies.hasSessData()) {
+            AppToast.show(context, "请先登录后发表评论")
+            return
+        }
+        val parent = target?.rpid ?: 0L
+        val root = if (isThreadVisible()) threadState.rootRpid else parent
+        val input = EditText(context).apply {
+            hint = "请输入评论内容"
+            minLines = 2
+            maxLines = 6
+            setSingleLine(false)
+        }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(target?.let { "回复 ${it.userName}" } ?: "写评论")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("发送", null)
+            .create()
+        composer = dialog
+        dialog.setOnDismissListener { composer = null }
+        dialog.show()
+        input.requestFocus()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        val send = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        fun setSending(sending: Boolean) {
+            send.isEnabled = !sending
+            input.isEnabled = !sending
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = !sending
+            dialog.setCancelable(!sending)
+            send.text = if (sending) "发送中…" else "发送"
+        }
+        send.setOnClickListener {
+            val message = input.text.toString().trim()
+            if (message.isEmpty()) {
+                input.error = "内容不能为空"
+                return@setOnClickListener
+            }
+            if (oidProvider() != oid || !isActive()) {
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            setSending(true)
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        VideoApi.postComment(oid, VIDEO_COMMENT_TYPE_ARCHIVE, root, parent, message)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (composer === dialog) {
+                        setSending(false)
+                        input.error = commentLoadErrorMessage(e)
+                        input.requestFocus()
+                    }
+                    return@launch
+                }
+                if (composer !== dialog || oidProvider() != oid) return@launch
+                dialog.dismiss()
+                AppToast.show(context, "评论已提交")
+                if (!isActive()) return@launch
+                if (root == 0L) {
+                    commentSort = VIDEO_COMMENT_SORT_NEW
+                    updateSortUi()
+                    reloadComments()
+                } else {
+                    val index = commentsState.items.indexOfFirst { it.rpid == root }
+                    if (index >= 0) {
+                        val item = commentsState.items[index]
+                        commentsState.items[index] = item.copy(replyCount = item.replyCount + 1)
+                        (views.comments.adapter as? VideoCommentsAdapter)?.setItems(commentsState.items)
+                    }
+                    if (isThreadVisible()) reloadThread() else openThread(root)
+                }
+            }
+        }
+    }
+
     private fun installViews() {
+        views.sortRow.findViewById<View>(R.id.write_comment).setOnClickListener { composeComment(null) }
         views.sortHot.setOnClickListener { applySort(VIDEO_COMMENT_SORT_HOT) }
         views.sortNew.setOnClickListener { applySort(VIDEO_COMMENT_SORT_NEW) }
 
@@ -188,6 +277,7 @@ internal class VideoCommentsPanelController(
         val commentsAdapter =
             VideoCommentsAdapter(
                 expandedRpids = expandedRpids,
+                onReply = ::composeComment,
                 onClick = { item -> onRootCommentClick(item) },
                 onTouchClick = { item -> onRootCommentTouchClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = false) },
@@ -216,6 +306,7 @@ internal class VideoCommentsPanelController(
         val threadAdapter =
             VideoCommentsAdapter(
                 expandedRpids = expandedRpids,
+                onReply = ::composeComment,
                 onClick = { item -> onThreadCommentClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = true) },
             )
@@ -292,6 +383,7 @@ internal class VideoCommentsPanelController(
     }
 
     private fun cancelJobs() {
+        composer?.dismiss()
         commentsFetchJob?.cancel()
         commentsFetchJob = null
         commentsFetchToken++

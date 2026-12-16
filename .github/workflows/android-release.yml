@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Version name (e.g. 0.1.1)"
+        description: "Version name (e.g. 0.2.7-beta.1 or 0.2.7)"
         required: true
+      publish:
+        description: "Publish to GitHub Releases (stable builds also update R2)"
+        type: boolean
+        default: false
       changelog:
         description: "Release notes/changelog (optional; supports multiline)"
         required: false
@@ -36,16 +40,24 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           VERSION_NAME: ${{ inputs.version_name }}
-          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           CLEAN_VERSION="${VERSION_NAME#v}"
-          NUMERIC_VERSION="${CLEAN_VERSION%%[-+]*}"
-          IFS='.' read -r MAJOR MINOR PATCH <<< "${NUMERIC_VERSION}"
-          MAJOR="${MAJOR:-0}"
-          MINOR="${MINOR:-0}"
-          PATCH="${PATCH:-0}"
-          VERSION_CODE=$(( 1000000000 + 10#${MAJOR} * 10000000 + 10#${MINOR} * 100000 + 10#${PATCH} * 1000 + RUN_NUMBER % 1000 ))
+          if [[ ! "$CLEAN_VERSION" =~ ^(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.([1-9][0-9]{0,2}))?$ ]]; then
+            echo "Use X.Y.Z or X.Y.Z-beta.N, each component 0..99, N 1..998"
+            exit 1
+          fi
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          PATCH="${BASH_REMATCH[3]}"
+          BETA="${BASH_REMATCH[5]:-}"
+          STAGE=999
+          if [[ -n "$BETA" ]]; then
+            (( BETA < 999 )) || exit 1
+            STAGE=$BETA
+          fi
+          echo "BETA=$BETA" >> "$GITHUB_ENV"
+          VERSION_CODE=$(( 1000000000 + MAJOR * 10000000 + MINOR * 100000 + PATCH * 1000 + STAGE ))
           echo "Building ${CLEAN_VERSION} with versionCode ${VERSION_CODE}"
           ./gradlew assembleRelease -PversionName="${CLEAN_VERSION}" -PversionCode="${VERSION_CODE}"
 
@@ -58,6 +70,7 @@ jobs:
           [ "$APK_NAME" = "${CLEAN_VERSION}" ]
           [ "$APK_CODE" = "${VERSION_CODE}" ]
       - name: Upload release APK to R2 (optional)
+        if: inputs.publish && env.BETA == ''
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -113,23 +126,23 @@ jobs:
           name: blbl-android-${{ inputs.version_name }}-release
           path: ${{ env.DOWNLOAD_APK }}
       - name: Publish release APK to GitHub Release
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ inputs.version_name }}
           RELEASE_TAG: ${{ startsWith(inputs.version_name, 'v') && inputs.version_name || format('v{0}', inputs.version_name) }}
           CHANGELOG: ${{ inputs.changelog }}
         run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            if [ -n "${CHANGELOG:-}" ]; then
-              printf '%s' "$CHANGELOG" > changelog.md
-              gh release edit "$RELEASE_TAG" --notes-file changelog.md
-            fi
-          else
-            if [ -n "${CHANGELOG:-}" ]; then
-              printf '%s' "$CHANGELOG" > changelog.md
-              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file changelog.md --target "$GITHUB_SHA"
-            else
-              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --generate-notes --target "$GITHUB_SHA"
-            fi
+          set -euo pipefail
+          flags=()
+          if [[ -n "$BETA" ]]; then
+            flags+=(--prerelease --latest=false)
           fi
-          gh release upload "$RELEASE_TAG" "$DOWNLOAD_APK" --clobber
+          if [[ -n "$CHANGELOG" ]]; then
+            printf '%s' "$CHANGELOG" > release-notes.txt
+            flags+=(--notes-file release-notes.txt)
+          else
+            flags+=(--generate-notes)
+          fi
+          gh release create "$RELEASE_TAG" "$DOWNLOAD_APK" --title "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" "${flags[@]}"

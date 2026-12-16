@@ -232,7 +232,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.Ipv4OnlyEnabled, "是否只允许使用IPV4", if (prefs.ipv4OnlyEnabled) "开" else "关", null),
                     SettingEntry(SettingId.GaiaVgate, "风控验证", gaiaVgateStatusText(), "播放被拦截后可在此手动完成人机验证"),
                     SettingEntry(SettingId.ClearCache, "清理缓存", cacheSizeText(), null),
-                    SettingEntry(SettingId.ConfigTransfer, "导出/入配置", "打开", null),
+                    SettingEntry(SettingId.ConfigTransfer, "导入与导出设置", "打开", "使用 JSON 文件备份或恢复设置，可选择是否包含登录状态"),
                     SettingEntry(SettingId.RestoreDefaults, "还原默认设置", "还原", "保留登录状态、搜索历史和设备标识"),
                     SettingEntry(SettingId.ClearLogin, "清除登录", loginStatusText(), null),
                 )
@@ -267,6 +267,8 @@ class SettingsRenderer(
 
             "页面设置" ->
                 listOf(
+                    SettingEntry(SettingId.SidebarSections, "侧栏分区", "选择显示项", "首页常驻，自定义页还需单独开启"),
+                    SettingEntry(SettingId.SearchHot, "显示热搜", if (prefs.showSearchHot) "开" else "关", "同时控制搜索页的热门词和默认推荐词"),
                     SettingEntry(SettingId.StartupPage, "启动默认页", SettingsText.startupPageText(activity, prefs.startupPage), null),
                     SettingEntry(SettingId.GridSpanCount, "每行卡片数量", SettingsText.gridSpanText(prefs.gridSpanCount), null),
                     SettingEntry(
@@ -345,77 +347,17 @@ class SettingsRenderer(
 
             "播放设置" ->
                 listOf(
-                    SettingEntry(SettingId.PlayerPreferredQn, "默认画质", SettingsText.qnText(prefs.playerPreferredQn), null),
+                    SettingEntry(SettingId.PlayerPlaybackMode, "播放模式", SettingsText.playbackModeText(prefs.playerPlaybackMode), null),
+                    SettingEntry(SettingId.PlayerOpenDetailBeforePlay, "播放前打开详情页", if (prefs.playerOpenDetailBeforePlay) "开" else "关", null),
+                    SettingEntry(SettingId.PlayerAutoResumeEnabled, "自动跳到上次播放位置", if (prefs.playerAutoResumeEnabled) "开" else "关", null),
                     SettingEntry(
-                        SettingId.PlayerPreferredQnPortrait,
-                        "默认画质（竖屏）",
-                        SettingsText.qnText(prefs.playerPreferredQnPortrait),
-                        null,
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerPreferredQnPgc,
-                        "PGC 默认画质",
-                        SettingsText.qnText(prefs.playerPreferredQnPgc),
-                        null,
-                    ),
-                    SettingEntry(SettingId.PlayerPreferredAudioId, "默认音轨", SettingsText.audioText(prefs.playerPreferredAudioId), null),
-                    SettingEntry(
-                        SettingId.PlayerSeamlessQualitySwitchEnabled,
-                        "无缝切换清晰度",
-                        if (prefs.playerSeamlessQualitySwitchEnabled) "开" else "关",
+                        SettingId.PlayerSettingsApplyToGlobal,
+                        "播放器设置应用到全局",
+                        if (prefs.playerSettingsApplyToGlobal) "开" else "关",
                         null,
                     ),
                     SettingEntry(SettingId.PlayerSpeed, "默认播放速度", String.format(java.util.Locale.US, "%.2fx", prefs.playerSpeed), null),
-                    SettingEntry(
-                        SettingId.PlayerShortSeekStepSeconds,
-                        "点按快进秒数",
-                        SettingsText.seekStepSecondsText(prefs.playerShortSeekStepSeconds),
-                        null,
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerDoubleTapPauseEnabled,
-                        "双击左右区域暂停",
-                        if (prefs.playerDoubleTapPauseEnabled) "开" else "关",
-                        "开启后，双击屏幕任意区域切换播放/暂停",
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerPersistentCommentsButtonEnabled,
-                        "常驻评论按钮",
-                        if (prefs.playerPersistentCommentsButtonEnabled) "开" else "关",
-                        "播放菜单隐藏时，在屏幕左下角显示评论入口",
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerPersistentQuickSpeedButtonEnabled,
-                        "常驻快速倍速按钮",
-                        if (prefs.playerPersistentQuickSpeedButtonEnabled) "开" else "关",
-                        "播放菜单隐藏时，在评论按钮右侧显示快速倍速开关",
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerHoldSeekSpeed,
-                        "长按快进倍率",
-                        String.format(java.util.Locale.US, "%.2fx", prefs.playerHoldSeekSpeed),
-                        null,
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerBoostHintEnabled,
-                        "倍速播放提示",
-                        if (prefs.playerBoostHintEnabled) "开" else "关",
-                        "关闭后，长按倍速播放时不显示倍速提示",
-                    ),
-                    SettingEntry(SettingId.PlayerHoldSeekMode, "长按快进模式", SettingsText.holdSeekModeText(prefs.playerHoldSeekMode), null),
-                    SettingEntry(
-                        SettingId.PlayerHoldScrubTraverseSeconds,
-                        "拖完整个视频所需时间",
-                        SettingsText.seekStepSecondsText(prefs.playerHoldScrubTraverseSeconds),
-                        null,
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerHoldScrubFixedStepSeconds,
-                        "固定时间拖动进度条间隔",
-                        SettingsText.seekStepSecondsText(prefs.playerHoldScrubFixedStepSeconds),
-                        null,
-                    ),
-                    SettingEntry(SettingId.PlayerAutoResumeEnabled, "自动跳到上次播放位置", if (prefs.playerAutoResumeEnabled) "开" else "关", null),
+                    SettingEntry(SettingId.PlayerDoubleBackToExit, "按两次退出键才退出播放器", if (prefs.playerDoubleBackToExit) "开" else "关", null),
                     SettingEntry(
                         SettingId.PlayerAutoSkipSegmentsEnabled,
                         "自动跳过片段（空降助手）",
@@ -434,33 +376,36 @@ class SettingsRenderer(
                         prefs.playerAutoSkipServerBaseUrl,
                         null,
                     ),
-                    SettingEntry(SettingId.PlayerOpenDetailBeforePlay, "播放前打开详情页", if (prefs.playerOpenDetailBeforePlay) "开" else "关", null),
-                    SettingEntry(SettingId.PlayerPlaybackMode, "播放模式", SettingsText.playbackModeText(prefs.playerPlaybackMode), null),
+                )
+
+            "画质与音轨" ->
+                listOf(
+                    SettingEntry(SettingId.PlayerPreferredQn, "默认画质", SettingsText.qnText(prefs.playerPreferredQn), null),
                     SettingEntry(
-                        SettingId.PlayerSettingsApplyToGlobal,
-                        "播放器设置应用到全局",
-                        if (prefs.playerSettingsApplyToGlobal) "开" else "关",
-                        null,
-                    ),
-                    SettingEntry(SettingId.SubtitlePreferredLang, "字幕语言", SettingsText.subtitleLangText(prefs.subtitlePreferredLang), null),
-                    SettingEntry(SettingId.SubtitleTextSizeSp, "字幕字体大小", prefs.subtitleTextSizeSp.toInt().toString(), null),
-                    SettingEntry(
-                        SettingId.SubtitleBottomPaddingFraction,
-                        "字幕底部间距",
-                        SettingsText.subtitleBottomPaddingText(prefs.subtitleBottomPaddingFraction),
+                        SettingId.PlayerPreferredQnPortrait,
+                        "默认画质（竖屏）",
+                        SettingsText.qnText(prefs.playerPreferredQnPortrait),
                         null,
                     ),
                     SettingEntry(
-                        SettingId.SubtitleBackgroundOpacity,
-                        "字幕背景透明度",
-                        SettingsText.subtitleBackgroundOpacityText(prefs.subtitleBackgroundOpacity),
+                        SettingId.PlayerPreferredQnPgc,
+                        "PGC 默认画质",
+                        SettingsText.qnText(prefs.playerPreferredQnPgc),
                         null,
                     ),
-                    SettingEntry(SettingId.SubtitleEnabledDefault, "默认开启字幕", if (prefs.subtitleEnabledDefault) "开" else "关", null),
+                    SettingEntry(
+                        SettingId.PlayerSeamlessQualitySwitchEnabled,
+                        "无缝切换清晰度",
+                        if (prefs.playerSeamlessQualitySwitchEnabled) "开" else "关",
+                        null,
+                    ),
                     SettingEntry(SettingId.PlayerPreferredCodec, "视频编码", PlayerCodec.label(prefs.playerPreferredCodec), null),
+                    SettingEntry(SettingId.PlayerPreferredAudioId, "默认音轨", SettingsText.audioText(prefs.playerPreferredAudioId), null),
+                )
+
+            "播放界面" ->
+                listOf(
                     SettingEntry(SettingId.PlayerOsdButtons, "OSD按钮显示", SettingsText.playerOsdButtonsText(prefs.playerOsdButtons), null),
-                    SettingEntry(SettingId.PlayerUpQuickCardEnabled, "UP关注卡片", if (prefs.playerUpQuickCardEnabled) "开" else "关", null),
-                    SettingEntry(SettingId.PlayerDoubleBackToExit, "按两次退出键才退出播放器", if (prefs.playerDoubleBackToExit) "开" else "关", null),
                     SettingEntry(
                         SettingId.PlayerDownKeyOsdFocusTarget,
                         "下键呼出OSD后焦点",
@@ -474,6 +419,18 @@ class SettingsRenderer(
                         null,
                     ),
                     SettingEntry(
+                        SettingId.PlayerPersistentCommentsButtonEnabled,
+                        "常驻评论按钮",
+                        if (prefs.playerPersistentCommentsButtonEnabled) "开" else "关",
+                        "播放菜单隐藏时，在屏幕左下角显示评论入口",
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerPersistentQuickSpeedButtonEnabled,
+                        "常驻快速倍速按钮",
+                        if (prefs.playerPersistentQuickSpeedButtonEnabled) "开" else "关",
+                        "播放菜单隐藏时，在评论按钮右侧显示快速倍速开关",
+                    ),
+                    SettingEntry(
                         SettingId.PlayerPersistentBottomProgressEnabled,
                         "底部常驻进度条",
                         if (prefs.playerPersistentBottomProgressEnabled) "开" else "关",
@@ -485,6 +442,22 @@ class SettingsRenderer(
                         if (prefs.playerPersistentClockEnabled) "开" else "关",
                         null,
                     ),
+                    SettingEntry(SettingId.PlayerUpQuickCardEnabled, "UP关注卡片", if (prefs.playerUpQuickCardEnabled) "开" else "关", null),
+                    SettingEntry(
+                        SettingId.PlayerVideoShotPreviewSize,
+                        "缩略图显示",
+                        SettingsText.videoShotPreviewSizeText(prefs.playerVideoShotPreviewSize),
+                        null,
+                    ),                    SettingEntry(
+                        SettingId.PlayerBoostHintEnabled,
+                        "倍速播放提示",
+                        if (prefs.playerBoostHintEnabled) "开" else "关",
+                        "关闭后，长按倍速播放时不显示倍速提示",
+                    ),
+                )
+
+            "手势与快进" ->
+                listOf(
                     SettingEntry(
                         SettingId.PlayerTouchGesturesEnabled,
                         "触摸手势",
@@ -492,10 +465,10 @@ class SettingsRenderer(
                         null,
                     ),
                     SettingEntry(
-                        SettingId.PlayerLeftEdgeLongPressBoostEnabled,
-                        "左侧长按倍速",
-                        if (prefs.playerLeftEdgeLongPressBoostEnabled) "开" else "关",
-                        "开启后，长按屏幕左侧边缘按设定倍速播放",
+                        SettingId.PlayerDoubleTapPauseEnabled,
+                        "双击左右区域暂停",
+                        if (prefs.playerDoubleTapPauseEnabled) "开" else "关",
+                        "开启后，双击屏幕任意区域切换播放/暂停",
                     ),
                     SettingEntry(
                         SettingId.PlayerLeftVerticalSwipeAction,
@@ -507,6 +480,37 @@ class SettingsRenderer(
                         SettingId.PlayerRightVerticalSwipeAction,
                         "右侧上下滑动",
                         SettingsText.playerVerticalSwipeActionText(prefs.playerRightVerticalSwipeAction),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerLeftEdgeLongPressBoostEnabled,
+                        "左侧长按倍速",
+                        if (prefs.playerLeftEdgeLongPressBoostEnabled) "开" else "关",
+                        "开启后，长按屏幕左侧边缘按设定倍速播放",
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerHoldSeekSpeed,
+                        "长按快进倍率",
+                        String.format(java.util.Locale.US, "%.2fx", prefs.playerHoldSeekSpeed),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerShortSeekStepSeconds,
+                        "点按快进秒数",
+                        SettingsText.seekStepSecondsText(prefs.playerShortSeekStepSeconds),
+                        null,
+                    ),
+                    SettingEntry(SettingId.PlayerHoldSeekMode, "长按快进模式", SettingsText.holdSeekModeText(prefs.playerHoldSeekMode), null),
+                    SettingEntry(
+                        SettingId.PlayerHoldScrubTraverseSeconds,
+                        "拖完整个视频所需时间",
+                        SettingsText.seekStepSecondsText(prefs.playerHoldScrubTraverseSeconds),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerHoldScrubFixedStepSeconds,
+                        "固定时间拖动进度条间隔",
+                        SettingsText.seekStepSecondsText(prefs.playerHoldScrubFixedStepSeconds),
                         null,
                     ),
                     SettingEntry(
@@ -527,10 +531,23 @@ class SettingsRenderer(
                         if (prefs.playerCommentsSwipeEnabled) "开" else "关",
                         "允许拖动进度、调节亮度和音量",
                     ),
+                )
+
+            "字幕设置" ->
+                listOf(
+                    SettingEntry(SettingId.SubtitleEnabledDefault, "默认开启字幕", if (prefs.subtitleEnabledDefault) "开" else "关", null),
+                    SettingEntry(SettingId.SubtitlePreferredLang, "字幕语言", SettingsText.subtitleLangText(prefs.subtitlePreferredLang), null),
+                    SettingEntry(SettingId.SubtitleTextSizeSp, "字幕字体大小", prefs.subtitleTextSizeSp.toInt().toString(), null),
                     SettingEntry(
-                        SettingId.PlayerVideoShotPreviewSize,
-                        "缩略图显示",
-                        SettingsText.videoShotPreviewSizeText(prefs.playerVideoShotPreviewSize),
+                        SettingId.SubtitleBottomPaddingFraction,
+                        "字幕底部间距",
+                        SettingsText.subtitleBottomPaddingText(prefs.subtitleBottomPaddingFraction),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.SubtitleBackgroundOpacity,
+                        "字幕背景透明度",
+                        SettingsText.subtitleBackgroundOpacityText(prefs.subtitleBackgroundOpacity),
                         null,
                     ),
                 )
@@ -595,6 +612,12 @@ class SettingsRenderer(
                     SettingEntry(SettingId.LogTag, "日志标签", "BLBL", "用于 Logcat 过滤"),
                     SettingEntry(SettingId.ExportLogs, "导出日志", "保存文件", null),
                     playerKernelEntry(),
+                    SettingEntry(
+                        SettingId.UpdateChannel,
+                        "更新通道",
+                        if (prefs.includeBetaUpdates) "正式版和测试版" else "仅正式版",
+                        "测试版也会收到后续正式版，切换通道不会降级",
+                    ),
                     SettingEntry(
                         SettingId.AutoUpdateCheckEnabled,
                         "自动检查更新",
@@ -698,7 +721,7 @@ class SettingsRenderer(
         val defaultDesc = "检查新版本并下载安装"
         return when (val checkState = state.testUpdateCheckState) {
             TestUpdateCheckState.Idle -> SettingEntry(SettingId.CheckUpdate, title, "点击检查", defaultDesc)
-            TestUpdateCheckState.Checking -> SettingEntry(SettingId.CheckUpdate, title, "检查中…", "正在获取更新日志…")
+            TestUpdateCheckState.Checking -> SettingEntry(SettingId.CheckUpdate, title, "检查中…", "正在获取发布版本…")
 
             is TestUpdateCheckState.Latest ->
                 SettingEntry(

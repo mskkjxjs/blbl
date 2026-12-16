@@ -49,7 +49,7 @@
             android:focusable="true"
             android:nextFocusLeft="@id/chip_comment_sort_hot"
             android:nextFocusUp="@id/chip_comment_sort_new"
-            android:nextFocusRight="@id/btn_close_comments"
+            android:nextFocusRight="@id/write_comment"
             android:paddingHorizontal="@dimen/player_comment_sort_chip_padding_h"
             android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
             android:stateListAnimator="@animator/blbl_focus_scale"
@@ -62,6 +62,20 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <TextView
+            android:id="@+id/write_comment"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/blblFocusBgRound"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusLeft="@id/chip_comment_sort_new"
+            android:nextFocusRight="@id/btn_close_comments"
+            android:padding="8dp"
+            android:text="写评论"
+            android:textColor="?attr/blblAccent"
+            android:textSize="@dimen/player_comment_sort_chip_text_size" />
+
         <ImageButton
             android:id="@+id/btn_close_comments"
             android:layout_width="@dimen/player_touch_lock_button_size"
@@ -70,7 +84,7 @@
             android:clickable="true"
             android:contentDescription="@string/player_btn_close_comments"
             android:focusable="true"
-            android:nextFocusLeft="@id/chip_comment_sort_new"
+            android:nextFocusLeft="@id/write_comment"
             android:nextFocusRight="@id/btn_close_comments"
             android:nextFocusUp="@id/btn_close_comments"
             android:padding="@dimen/player_touch_lock_button_padding"

@@ -136,9 +136,9 @@ object ApkUpdateFlow {
                     val latestVersion = latestVersionHint ?: ApkUpdater.fetchLatestUpdate().versionName
                     val isNewer = ApkUpdater.isRemoteNewer(latestVersion, currentVersion)
                     onResolved?.invoke(latestVersion, isNewer)
-                    if (!isNewer && apkUrl == null) {
+                    if (!isNewer) {
                         popup?.dismiss()
-                        AppToast.show(activity, "已是最新版（当前：$currentVersion）")
+                        AppToast.show(activity, "所选版本不高于当前版本 $currentVersion")
                         return@launch
                     }
 
@@ -149,7 +149,7 @@ object ApkUpdateFlow {
                     val apkFile =
                         ApkUpdater.downloadApkToCache(
                             context = activity,
-                            url = apkUrl ?: latestVersionHint?.let(ApkUpdater::apkUrlFor) ?: ApkUpdater.TEST_APK_URL,
+                            url = apkUrl ?: ApkUpdater.apkUrlFor(latestVersion),
                         ) { dlState ->
                             when (dlState) {
                                 ApkUpdater.Progress.Connecting -> {

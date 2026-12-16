@@ -21,7 +21,7 @@ internal fun PlayerActivity.isCommentThreadVisible(): Boolean =
 internal fun PlayerActivity.isSidePanelVisible(): Boolean = isSettingsPanelVisible() || isCommentsPanelVisible()
 
 internal fun PlayerActivity.isOverlayPanelVisible(): Boolean =
-    isSidePanelVisible() || isBottomCardPanelVisible() || isSponsorSubmitPanelVisible()
+    isSidePanelVisible() || isBottomCardPanelVisible()
 
 internal fun ActivityPlayerBinding.videoCommentsPanelContent(): IncludeVideoCommentsPanelContentBinding =
     IncludeVideoCommentsPanelContentBinding.bind(root)

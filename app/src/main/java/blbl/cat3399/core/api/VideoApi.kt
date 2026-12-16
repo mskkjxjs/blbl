@@ -228,6 +228,25 @@ internal object VideoApi {
         return withContext(Dispatchers.Default) { parseVideoCards(list) }
     }
 
+    suspend fun postComment(oid: Long, type: Int, root: Long, parent: Long, message: String) {
+        val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty().trim()
+        if (csrf.isBlank()) throw BiliApiException(-111, "请重新登录后发表评论")
+        val url = "https://api.bilibili.com/x/v2/reply/add"
+        val form = mutableMapOf("oid" to oid.toString(), "type" to type.toString(),
+            "message" to message, "plat" to "1", "csrf" to csrf)
+        if (root > 0) {
+            form["root"] = root.toString()
+            form["parent"] = parent.toString()
+        }
+        val json = BiliClient.postFormJson(
+            url, form = form,
+            headers = BiliApi.piliWebHeaders(targetUrl = url, includeCookie = true),
+            noCookies = true,
+        )
+        val code = json.optInt("code", -1)
+        if (code != 0) throw BiliApiException(code, json.optString("message", "发送失败"))
+    }
+
     suspend fun commentPage(
         type: Int,
         oid: Long,
