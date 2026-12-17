@@ -320,6 +320,12 @@ internal fun PlayerActivity.startPlayback(
 
     cancelPendingAutoResume(reason = "new_media")
     autoResumeToken++
+    playerInfoRequest?.cancel()
+    playerInfoRequest = null
+    chapterPopup?.dismiss()
+    chapterPopup = null
+    binding.btnChapters.visibility = View.GONE
+    binding.btnChapters.setOnClickListener(null)
     autoResumeCancelledByUser = false
     clearAutoNextState(reason = "new_media", resetUserCancellation = true)
     cancelPendingAutoSkip(reason = "new_media", markIgnored = false)
@@ -469,6 +475,13 @@ internal fun PlayerActivity.startPlayback(
                 refreshPlayerInfoPanelContent()
                 syncPlayerInfoPanelVisibility()
 
+                // Resume, chapters and subtitles share one request per part.
+                val infoRequest = lifecycleScope.async(Dispatchers.IO) {
+                    runSuspendCatchingNonCancellation {
+                        BiliApi.videoPlayerInfo(bvid = resolvedBvid, cid = cid)
+                    }.onFailure { AppLog.w("Player", "player info failed cid=$cid", it) }.getOrNull()
+                }
+                playerInfoRequest = infoRequest
                 requestOnlineWatchingText(bvid = resolvedBvid, cid = cid)
                 applyPerVideoPreferredQn(detail, cid = cid)
 
@@ -596,6 +609,13 @@ internal fun PlayerActivity.startPlayback(
                 schedulePlayUrlAutoRefresh(playable, reason = "start_playback")
                 trace?.log("player:prepare")
                 engine.prepare()
+                lifecycleScope.launch {
+                    val chapters = infoRequest.await()?.chapters.orEmpty()
+                    if (playerInfoRequest === infoRequest && chapters.isNotEmpty()) {
+                        binding.btnChapters.setOnClickListener { showChapters(chapters) }
+                        binding.btnChapters.visibility = View.VISIBLE
+                    }
+                }
                 if (subtitleSupported && session.subtitleEnabled && engine is ExoPlayerEngine) {
                     startSubtitleLoad(detail, resolvedBvid, cid, engine.exoPlayer, manual = false)
                 }

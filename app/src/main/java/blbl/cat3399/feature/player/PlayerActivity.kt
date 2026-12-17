@@ -57,6 +57,8 @@ import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.api.video.AudioTrack
 import blbl.cat3399.core.api.video.VideoAudioKind
 import blbl.cat3399.core.api.video.VideoDetail
+import blbl.cat3399.core.api.video.VideoPlayerInfo
+import blbl.cat3399.core.ui.popup.PopupHandle
 import blbl.cat3399.core.api.video.VideoMediaRequestProfile
 import blbl.cat3399.core.api.video.VideoPlayKind
 import blbl.cat3399.core.api.video.VideoPlayRequest
@@ -102,6 +104,7 @@ import blbl.cat3399.databinding.ActivityPlayerBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -284,6 +287,8 @@ class PlayerActivity : BaseActivity() {
     internal val captionView by lazy {
         SubtitleView(this).also { binding.playerView.addView(it) }
     }
+    internal var playerInfoRequest: Deferred<VideoPlayerInfo?>? = null
+    internal var chapterPopup: PopupHandle? = null
     internal var subtitleItems: List<SubtitleItem> = emptyList()
     internal var subtitleLoadJob: Job? = null
     internal var lastAvailableQns: List<Int> = emptyList()
@@ -2557,7 +2562,8 @@ class PlayerActivity : BaseActivity() {
         subtitleLoadJob = lifecycleScope.launch {
             try {
                 val items = subtitleItems.ifEmpty {
-                    withContext(Dispatchers.IO) { fetchSubtitleItems(detail, bvid, cid, currentAid, trace) }
+                    val info = playerInfoRequest?.await()
+                    withContext(Dispatchers.IO) { fetchSubtitleItems(detail, bvid, cid, currentAid, trace, info) }
                 }
                 if (token != autoResumeToken || currentBvid != bvid || currentCid != cid) return@launch
                 subtitleItems = items
@@ -3295,9 +3301,10 @@ class PlayerActivity : BaseActivity() {
         cid: Long,
         aid: Long?,
         trace: PlaybackTrace?,
+        sharedInfo: VideoPlayerInfo?,
     ): List<SubtitleItem> {
         trace?.log("subtitle:videoPlayerInfo:start")
-        val playerInfo = runCatching { BiliApi.videoPlayerInfo(bvid = bvid, cid = cid) }.getOrNull()
+        val playerInfo = sharedInfo ?: runCatching { BiliApi.videoPlayerInfo(bvid = bvid, cid = cid) }.getOrNull()
         trace?.log("subtitle:videoPlayerInfo:done", "ok=${playerInfo != null}")
         val playerSubtitles = playerInfo?.subtitles.orEmpty()
         if (playerSubtitles.isEmpty()) {

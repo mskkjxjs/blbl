@@ -4,6 +4,7 @@ import blbl.cat3399.core.api.BiliApiSource
 import blbl.cat3399.core.api.video.AudioTrack
 import blbl.cat3399.core.api.video.VideoAudioKind
 import blbl.cat3399.core.api.video.VideoCardPage
+import blbl.cat3399.core.api.video.VideoChapter
 import blbl.cat3399.core.api.video.VideoCollectionKind
 import blbl.cat3399.core.api.video.VideoCollectionSection
 import blbl.cat3399.core.api.video.VideoCollectionSectionsPage
@@ -198,9 +199,21 @@ internal class WebVideoMapper(
             source = source,
             request = request,
             subtitles = subtitles,
+            chapters = parseChapters(data.optJSONArray("view_points")),
             needLoginSubtitle = data.optBoolean("need_login_subtitle", false),
             resume = parseResume(data),
         )
+    }
+
+    private fun parseChapters(points: JSONArray?): List<VideoChapter> {
+        if (points == null) return emptyList()
+        return (0 until points.length()).mapNotNull { index ->
+            val point = points.optJSONObject(index) ?: return@mapNotNull null
+            val seconds = point.optLong("from", -1L)
+            val title = (point.opt("content") as? String)?.trim().orEmpty()
+            if (seconds !in 0L..Int.MAX_VALUE.toLong() || title.isBlank()) return@mapNotNull null
+            VideoChapter(seconds * 1000L, title)
+        }.distinctBy { it.startMs }.sortedBy { it.startMs }
     }
 
     fun parseVideoShot(

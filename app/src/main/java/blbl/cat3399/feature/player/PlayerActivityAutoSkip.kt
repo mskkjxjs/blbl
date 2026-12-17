@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.view.View
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
-import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.api.SponsorBlockApi
 import blbl.cat3399.core.api.SponsorBlockCategories
 import blbl.cat3399.core.api.video.VideoPlayResume
@@ -532,9 +531,7 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
     val playerInfo =
         try {
             withTimeout(AUTO_RESUME_FALLBACK_TIMEOUT_MS) {
-                withContext(Dispatchers.IO) {
-                    BiliApi.videoPlayerInfo(bvid = bvid, cid = cid)
-                }
+                playerInfoRequest?.await()
             }
         } catch (_: TimeoutCancellationException) {
             AppLog.w(
@@ -548,7 +545,7 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
             return null
         }
     if (playbackToken != autoResumeToken || autoResumeCancelledByUser) return null
-    val fallbackResume = playerInfo.resume ?: return null
+    val fallbackResume = playerInfo?.resume ?: return null
     if (
         !resumeHistoryMatchesCurrentCid(
             currentCid = cid,

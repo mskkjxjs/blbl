@@ -430,6 +430,20 @@
             android:src="@drawable/ic_player_next"
             app:tint="@color/player_button_tint" />
 
+            <TextView
+                android:id="@+id/btn_chapters"
+                android:layout_width="wrap_content"
+                android:layout_height="?attr/playerOsdButtonTargetSize"
+                android:minWidth="?attr/playerOsdButtonTargetSize"
+                android:layout_marginEnd="?attr/playerOsdGap"
+                android:background="?attr/blblFocusBgRound"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="@string/player_btn_chapters"
+                android:textColor="@color/player_button_tint"
+                android:textSize="@dimen/player_time_text_size"
+                android:visibility="gone" />
+
             <ImageButton
                 android:id="@+id/btn_subtitle"
                 android:layout_width="?attr/playerOsdButtonTargetSize"

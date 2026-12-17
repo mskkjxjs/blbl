@@ -7,6 +7,8 @@ import android.view.ViewConfiguration
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.lifecycle.lifecycleScope
 import blbl.cat3399.R
+import blbl.cat3399.core.api.video.VideoChapter
+import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -31,6 +33,34 @@ internal fun shouldShowPersistentBottomProgress(
     transientSeekOsdVisible: Boolean,
     commentsTouchSeekVisible: Boolean,
 ): Boolean = commentsTouchSeekVisible || (persistentEnabled && !showControls && !transientSeekOsdVisible)
+
+internal fun chapterIndexAt(chapters: List<VideoChapter>, positionMs: Long): Int =
+    chapters.indexOfLast { it.startMs <= positionMs }
+
+internal fun PlayerActivity.showChapters(chapters: List<VideoChapter>) {
+    val engine = player ?: return
+    val token = autoResumeToken
+    autoHideJob?.cancel()
+    chapterPopup = AppPopup.singleChoice(
+        context = this,
+        title = getString(R.string.player_btn_chapters),
+        items = chapters.map { "${formatHms(it.startMs)}    ${it.title}" },
+        checkedIndex = chapterIndexAt(chapters, engine.currentPosition),
+        onDismiss = {
+            chapterPopup = null
+            if (token == autoResumeToken) noteUserInteraction()
+        },
+    ) { index, _ ->
+        if (token != autoResumeToken || player !== engine) return@singleChoice
+        val target = chapters[index].startMs
+        cancelPendingAutoResume(reason = "user_seek")
+        cancelDeferredKeySeekPreview()
+        engine.seekTo(target)
+        requestDanmakuSegmentsForPosition(target, immediate = true)
+        setControlsVisible(true)
+        requestReportProgressOnce(reason = "user_seek_end")
+    }
+}
 
 internal fun PlayerActivity.seekRelative(deltaMs: Long) {
     seekRelative(deltaMs, danmakuImmediate = true)
@@ -321,7 +351,7 @@ internal fun PlayerActivity.restartAutoHideTimer() {
     if (isTouchLocked()) return
     if (osdMode != PlayerActivity.OsdMode.Full) return
     if (isOverlayPanelVisible()) return
-    if (scrubbing) return
+    if (scrubbing || chapterPopup?.isShowing == true) return
     if (!exo.isPlaying) return
     val token = lastInteractionAtMs
     autoHideJob = lifecycleScope.launch {
