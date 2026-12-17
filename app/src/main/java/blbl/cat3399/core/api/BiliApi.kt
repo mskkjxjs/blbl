@@ -198,6 +198,7 @@ object BiliApi {
         val max: Long,
         val business: String?,
         val viewAt: Long,
+        val searchPage: Int = 1,
     )
 
     data class HistoryPage(
@@ -408,6 +409,24 @@ object BiliApi {
 
     suspend fun liveSuperChats(roomId: Long): List<LiveSuperChat> =
         LiveApi.liveSuperChats(roomId = roomId)
+
+    suspend fun searchHistory(keyword: String, page: Int): HistoryPage {
+        val params = mapOf("keyword" to keyword.trim(), "pn" to page.toString(), "ps" to "20", "business" to "all")
+        val json = BiliClient.getJson(BiliClient.withQuery("https://api.bilibili.com/x/web-interface/history/search", params))
+        val code = json.optInt("code", -1)
+        if (code != 0) throw BiliApiException(apiCode = code, apiMessage = json.optString("message"))
+        return withContext(Dispatchers.Default) { parseHistorySearch(json.getJSONObject("data"), page) }
+    }
+
+    internal fun parseHistorySearch(data: JSONObject, page: Int): HistoryPage {
+        val list = data.optJSONArray("list") ?: JSONArray()
+        val meta = data.optJSONObject("page")
+        val total = meta?.optInt("total", -1) ?: data.optInt("total", -1)
+        val size = meta?.optInt("size", 20)?.takeIf { it > 0 } ?: 20
+        val more = list.length() > 0 && data.optBoolean("has_more", total < 0 || page * size < total)
+        val next = if (more) HistoryCursor(0, null, 0, searchPage = page + 1) else null
+        return HistoryPage(parseHistoryEntries(list), next)
+    }
 
     suspend fun historyCursor(
         max: Long = 0,

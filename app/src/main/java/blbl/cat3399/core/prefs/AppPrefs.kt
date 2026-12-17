@@ -533,6 +533,7 @@ class AppPrefs(context: Context) {
                 PLAYER_HOLD_SEEK_MODE_SPEED,
                 PLAYER_HOLD_SEEK_MODE_SCRUB,
                 PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME,
+                PLAYER_HOLD_SEEK_MODE_DIRECT,
                 -> v
 
                 else -> PLAYER_HOLD_SEEK_MODE_SPEED
@@ -544,6 +545,7 @@ class AppPrefs(context: Context) {
                     PLAYER_HOLD_SEEK_MODE_SPEED,
                     PLAYER_HOLD_SEEK_MODE_SCRUB,
                     PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME,
+                    PLAYER_HOLD_SEEK_MODE_DIRECT,
                     -> value
 
                     else -> PLAYER_HOLD_SEEK_MODE_SPEED
@@ -1496,6 +1498,7 @@ class AppPrefs(context: Context) {
         val PLAYER_SHORT_SEEK_STEP_SECONDS_OPTIONS: Set<Int> = linkedSetOf(3, 5, 8, 10, 15, 20)
         const val PLAYER_SHORT_SEEK_STEP_SECONDS_DEFAULT = 5
 
+        const val PLAYER_HOLD_SEEK_MODE_DIRECT = "direct"
         const val PLAYER_HOLD_SEEK_MODE_SPEED = "speed"
         const val PLAYER_HOLD_SEEK_MODE_SCRUB = "scrub"
         const val PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME = "scrub_fixed_time"

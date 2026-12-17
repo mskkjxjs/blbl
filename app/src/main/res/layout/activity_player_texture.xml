@@ -1304,4 +1304,16 @@
         <include layout="@layout/include_video_comment_image_viewer_content" />
     </FrameLayout>
 
+    <View
+        android:id="@+id/direct_seek_bar"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:background="#FFFFFF"
+        android:visibility="gone"
+        android:importantForAccessibility="no"
+        android:elevation="24dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

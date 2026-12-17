@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="?attr/blblContentBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="end|center_vertical" android:paddingHorizontal="12dp">
+        <TextView android:id="@+id/search" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:gravity="center" android:paddingHorizontal="16dp"
+            android:focusable="true" android:maxWidth="240dp" android:maxLines="1" android:ellipsize="end"
+            android:textColor="?attr/colorOnSurface" android:background="?attr/blblFocusBgRound" />
+        <TextView android:id="@+id/clear_search" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:gravity="center" android:paddingHorizontal="16dp"
+            android:focusable="true" android:text="清除搜索" android:textColor="?attr/colorOnSurface"
+            android:background="?attr/blblFocusBgRound" android:visibility="gone" />
+    </LinearLayout>
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:padding="20dp" android:text="没有找到相关历史记录" android:visibility="gone" />
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/swipe_refresh"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/recycler"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:focusable="true" android:clipChildren="false" android:clipToPadding="false" android:padding="8dp" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+</LinearLayout>

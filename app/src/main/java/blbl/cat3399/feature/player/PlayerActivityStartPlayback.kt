@@ -319,6 +319,7 @@ internal fun PlayerActivity.startPlayback(
     }
 
     cancelPendingAutoResume(reason = "new_media")
+    endDirectSeek(report = false)
     autoResumeToken++
     playerInfoRequest?.cancel()
     playerInfoRequest = null

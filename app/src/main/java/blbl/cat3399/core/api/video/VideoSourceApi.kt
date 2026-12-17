@@ -95,7 +95,12 @@ data class VideoPlayerInfoRequest(
     val cid: Long,
 )
 
-data class VideoChapter(val startMs: Long, val title: String)
+data class VideoChapter(
+    val startMs: Long,
+    val title: String,
+    val endMs: Long? = null,
+    val imageUrl: String? = null,
+)
 
 data class VideoPlayerInfo(
     val source: BiliApiSource,

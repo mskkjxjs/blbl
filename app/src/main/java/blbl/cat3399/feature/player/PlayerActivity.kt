@@ -58,7 +58,7 @@ import blbl.cat3399.core.api.video.AudioTrack
 import blbl.cat3399.core.api.video.VideoAudioKind
 import blbl.cat3399.core.api.video.VideoDetail
 import blbl.cat3399.core.api.video.VideoPlayerInfo
-import blbl.cat3399.core.ui.popup.PopupHandle
+import android.app.Dialog
 import blbl.cat3399.core.api.video.VideoMediaRequestProfile
 import blbl.cat3399.core.api.video.VideoPlayKind
 import blbl.cat3399.core.api.video.VideoPlayRequest
@@ -213,6 +213,8 @@ class PlayerActivity : BaseActivity() {
     internal var tapSeekActiveDirection: Int = 0
     internal var tapSeekActiveUntilMs: Long = 0L
     internal var keySeekHoldDetectJob: kotlinx.coroutines.Job? = null
+    internal var directSeekKey = 0
+    internal var directSeekJob: Job? = null
     internal var keySeekPendingKeyCode: Int = 0
     internal var keySeekPendingDirection: Int = 0
     internal var seekOsdToken: Long = 0L
@@ -288,7 +290,7 @@ class PlayerActivity : BaseActivity() {
         SubtitleView(this).also { binding.playerView.addView(it) }
     }
     internal var playerInfoRequest: Deferred<VideoPlayerInfo?>? = null
-    internal var chapterPopup: PopupHandle? = null
+    internal var chapterPopup: Dialog? = null
     internal var subtitleItems: List<SubtitleItem> = emptyList()
     internal var subtitleLoadJob: Job? = null
     internal var lastAvailableQns: List<Int> = emptyList()
@@ -1453,6 +1455,7 @@ class PlayerActivity : BaseActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && directSeekKey != 0) endDirectSeek()
         if (exitTraceStartAtMs > 0L) {
             exitTraceLog("window:focus", "hasFocus=${if (hasFocus) 1 else 0}")
         }
@@ -1478,6 +1481,10 @@ class PlayerActivity : BaseActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyCode = event.keyCode
 
+        if (event.action == KeyEvent.ACTION_UP && keyCode != 0 && keyCode == directSeekKey) {
+            endDirectSeek()
+            return true
+        }
         if (dispatchCommentImageViewerKey(event)) return true
 
         // PlayerActivity has extensive global key shortcuts (including BACK/LEFT-as-back).
@@ -1801,6 +1808,7 @@ class PlayerActivity : BaseActivity() {
                 if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
                 if (hasControlsFocusOutsideSeekBar()) return super.dispatchKeyEvent(event)
 
+                if (directSeekEnabled()) return beginDirectSeek(keyCode, -1)
                 if (event.repeatCount > 0) {
                     clearKeySeekPending()
                     // Long-press LEFT: always do preview-scrub rewind.
@@ -1821,6 +1829,7 @@ class PlayerActivity : BaseActivity() {
                 if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
                 if (hasControlsFocusOutsideSeekBar()) return super.dispatchKeyEvent(event)
 
+                if (directSeekEnabled()) return beginDirectSeek(keyCode, +1)
                 if (event.repeatCount > 0) {
                     clearKeySeekPending()
                     if (binding.seekProgress.isFocused) {
@@ -1914,6 +1923,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        if (directSeekKey != 0) endDirectSeek()
         exitTracePauseAtMs = SystemClock.elapsedRealtime()
         if (exitCleanupRequested || isFinishing || exitTraceStartAtMs > 0L) {
             exitTraceStart("onPause")
@@ -1998,6 +2008,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        chapterPopup?.dismiss()
         val t0 = SystemClock.elapsedRealtime()
         exitTraceDestroyAtMs = t0
         if (exitCleanupRequested || isFinishing || exitTraceStartAtMs > 0L) {

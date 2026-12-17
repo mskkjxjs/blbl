@@ -1,6 +1,8 @@
 package blbl.cat3399.feature.my
 
 import android.content.Intent
+import android.view.KeyEvent
+import blbl.cat3399.core.ui.popup.AppPopup
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.LayoutInflater
@@ -27,7 +29,7 @@ import blbl.cat3399.core.ui.installGridViewportFillMonitor
 import blbl.cat3399.core.ui.postIfAlive
 import blbl.cat3399.core.ui.requestFocusAdapterPositionReliable
 import blbl.cat3399.core.ui.requestFocusFirstItemOrSelfAfterRefresh
-import blbl.cat3399.databinding.FragmentVideoGridBinding
+import blbl.cat3399.databinding.FragmentHistoryBinding
 import blbl.cat3399.feature.following.openUpDetailFromVideoCard
 import blbl.cat3399.feature.live.LivePlayerActivity
 import blbl.cat3399.feature.player.PlayerActivity
@@ -50,10 +52,32 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
         PreserveCurrentOrder,
     }
 
-    private var _binding: FragmentVideoGridBinding? = null
+    private var _binding: FragmentHistoryBinding? = null
     private val binding get() = _binding!!
 
     private lateinit var adapter: HistoryAdapter
+    private var keyword = ""
+
+    private fun updateSearchHeader() {
+        binding.search.text = if (keyword.isEmpty()) "搜索历史" else "搜索历史 · $keyword"
+        binding.clearSearch.visibility = if (keyword.isEmpty()) View.GONE else View.VISIBLE
+        binding.empty.visibility = View.GONE
+    }
+
+    private fun applySearch(text: String) {
+        if (_binding == null) return
+        keyword = text.trim()
+        updateSearchHeader()
+        binding.search.requestFocus()
+        pendingFocusFirstItemAfterRefresh = false
+        binding.swipeRefresh.isRefreshing = true
+        resetAndLoad()
+    }
+
+    private suspend fun fetchPage(query: String, cursor: BiliApi.HistoryCursor?): BiliApi.HistoryPage =
+        if (query.isNotEmpty()) BiliApi.searchHistory(query, cursor?.searchPage ?: 1)
+        else BiliApi.historyCursor(cursor?.max ?: 0, cursor?.business, cursor?.viewAt ?: 0, ps = 24)
+
 
     private val loadedKeys = HashSet<String>()
     private val paging = PagedGridStateMachine<BiliApi.HistoryCursor?>(initialKey = null)
@@ -65,7 +89,7 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
     private var viewportFillMonitor: GridViewportFillMonitor? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = FragmentVideoGridBinding.inflate(inflater, container, false)
+        _binding = FragmentHistoryBinding.inflate(inflater, container, false)
         AppLog.d("MyHistory", "onCreateView t=${SystemClock.uptimeMillis()}")
         return binding.root
     }
@@ -105,6 +129,24 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
                     actionDelegate = actionController,
                 )
         }
+        updateSearchHeader()
+        binding.search.setOnClickListener {
+            AppPopup.input(
+                context = requireContext(), title = "搜索观看历史", initial = keyword,
+                hint = "输入关键词", positiveText = "搜索", onPositive = ::applySearch,
+            )
+        }
+        binding.clearSearch.setOnClickListener { applySearch("") }
+        listOf(binding.search, binding.clearSearch).forEach { button ->
+            button.setOnKeyListener { _, key, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) false
+                else when (key) {
+                    KeyEvent.KEYCODE_DPAD_UP -> { focusSelectedMyTabIfAvailable(); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> requestFocusFirstItemFromTabSwitch()
+                    else -> false
+                }
+            }
+        }
         binding.recycler.adapter = adapter
         binding.recycler.setHasFixedSize(true)
         binding.recycler.layoutManager = GridLayoutManager(requireContext(), spanCountForWidth(resources))
@@ -131,7 +173,7 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
                 callbacks =
                     object : DpadGridController.Callbacks {
                         override fun onTopEdge(): Boolean {
-                            focusSelectedMyTabIfAvailable()
+                            binding.search.requestFocus()
                             return true
                         }
 
@@ -211,7 +253,8 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
         }
 
         if (adapter.itemCount <= 0) {
-            binding.recycler.requestFocus()
+            binding.search.requestFocus()
+            pendingFocusFirstItemFromTabSwitch = false
             return true
         }
 
@@ -249,6 +292,7 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
             dpadGridController?.parkFocusForDataSetReset()
         }
         paging.reset()
+        binding.empty.visibility = View.GONE
         loadedKeys.clear()
         dpadGridController?.clearPendingFocusAfterLoadMore()
         adapter.submit(emptyList())
@@ -283,26 +327,21 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
         val startSnap = paging.snapshot()
         if (startSnap.isLoading || startSnap.endReached) return
         val startGen = startSnap.generation
+        val query = keyword
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val result =
                     paging.loadNextPage(
                         isRefresh = isRefresh,
-                        fetch = { cursor ->
+                        fetch = fetch@{ cursor ->
                             var c = cursor
                             var fetchedPage: FetchedPage? = null
                             while (fetchedPage == null) {
-                                val page =
-                                    BiliApi.historyCursor(
-                                        max = c?.max ?: 0,
-                                        business = c?.business,
-                                        viewAt = c?.viewAt ?: 0,
-                                        ps = 24,
-                                    )
-
-                                val nextCursor = page.cursor
+                                val page = fetchPage(query, c)
+                                if (paging.snapshot().generation != startGen) return@fetch null
+                                val nextCursor = page.cursor?.takeUnless { it == c }
                                 val filtered = filterFreshHistoryEntries(page.items)
-                                if (filtered.isNotEmpty() || nextCursor == null || nextCursor == c || page.items.isEmpty()) {
+                                if (filtered.isNotEmpty() || nextCursor == null || (query.isEmpty() && page.items.isEmpty())) {
                                     fetchedPage = FetchedPage(items = filtered, nextCursor = nextCursor)
                                 } else {
                                     c = nextCursor
@@ -320,6 +359,9 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
                     )
 
                 val applied = result.appliedOrNull() ?: return@launch
+                if (applied.isRefresh && !preserveCurrentOrderRefresh) {
+                    binding.empty.visibility = if (query.isNotEmpty() && applied.items.isEmpty()) View.VISIBLE else View.GONE
+                }
                 if (applied.items.isEmpty()) {
                     if (applied.isRefresh) {
                         if (preserveCurrentOrderRefresh) {
@@ -374,9 +416,13 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
 
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
+                if (paging.snapshot().generation != startGen) return@launch
                 if (preserveCurrentOrderRefresh) resetLoadedKeysFromAdapter()
                 AppLog.e("MyHistory", "load failed", t)
-                context?.let { AppToast.show(it, "加载失败，可查看 Logcat(标签 BLBL)") }
+                context?.let {
+                    val message = if (query.isBlank()) "历史记录加载失败" else "搜索失败，请检查登录状态或下拉重试"
+                    AppToast.show(it, message)
+                }
             } finally {
                 if (paging.snapshot().generation == startGen) _binding?.swipeRefresh?.isRefreshing = false
             }
@@ -450,7 +496,7 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
         }
     }
 
-    private fun historyPlaybackHandle() =
+    private fun historyPlaybackHandle(query: String = keyword) =
         buildPagedVideoCardPlaybackHandle(
             source = "MyHistory",
             cardsProvider = adapter::videoSnapshot,
@@ -458,13 +504,7 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
             hasMoreProvider = { !paging.snapshot().endReached },
             playlistItemFactory = ::historyVideoCardPlaylistItem,
         ) { cursor ->
-            val page =
-                BiliApi.historyCursor(
-                    max = cursor?.max ?: 0,
-                    business = cursor?.business,
-                    viewAt = cursor?.viewAt ?: 0,
-                    ps = 24,
-                )
+            val page = fetchPage(query, cursor)
             val nextCursor = page.cursor
             VideoCardPlaylistPage(
                 cards = page.items.videoCards(),

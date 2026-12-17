@@ -19,7 +19,7 @@ class PlayerChaptersTest {
         val items = chapters(
             """{"view_points":[
                 {"type":2,"from":0,"to":143,"content":"前言"},
-                {"type":2,"from":143,"to":764,"content":"技能解析"},
+                {"type":2,"from":143,"to":764,"content":"技能解析","imgUrl":"http://i0.hdslb.com/bfs/vchapter/44466309579_143.jpg"},
                 {"type":2,"from":764,"to":997,"content":"装备搭配"},
                 {"type":2,"from":997,"to":1228,"content":"队伍搭配"},
                 {"type":2,"from":1228,"to":1357,"content":"命之座"},
@@ -28,6 +28,8 @@ class PlayerChaptersTest {
         )
         assertEquals(listOf(0L, 143000L, 764000L, 997000L, 1228000L, 1357000L), items.map { it.startMs })
         assertEquals("技能解析", items[1].title)
+        assertEquals("02:23 - 12:44", chapterRange(items[1], null))
+        assertEquals("http://i0.hdslb.com/bfs/vchapter/44466309579_143.jpg", items[1].imageUrl)
         assertEquals("12:44", formatHms(items[2].startMs))
         assertEquals(0, chapterIndexAt(items, 0))
         assertEquals(1, chapterIndexAt(items, 763999))
@@ -45,5 +47,7 @@ class PlayerChaptersTest {
         )
         assertEquals(listOf(VideoChapter(0, "start"), VideoChapter(3601000, "end")), items)
         assertEquals("1:00:01", formatHms(items.last().startMs))
+        assertEquals("00:00 - 1:00:01", chapterRange(items.first(), items.last().startMs))
+        assertEquals("1:00:01", chapterRange(items.last(), null))
     }
 }

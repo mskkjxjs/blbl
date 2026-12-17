@@ -500,7 +500,7 @@ class SettingsRenderer(
                         SettingsText.seekStepSecondsText(prefs.playerShortSeekStepSeconds),
                         null,
                     ),
-                    SettingEntry(SettingId.PlayerHoldSeekMode, "长按快进模式", SettingsText.holdSeekModeText(prefs.playerHoldSeekMode), null),
+                    SettingEntry(SettingId.PlayerHoldSeekMode, "快进快退模式", SettingsText.holdSeekModeText(prefs.playerHoldSeekMode), null),
                     SettingEntry(
                         SettingId.PlayerHoldScrubTraverseSeconds,
                         "拖完整个视频所需时间",

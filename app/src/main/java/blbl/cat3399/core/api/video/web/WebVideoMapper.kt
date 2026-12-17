@@ -212,7 +212,9 @@ internal class WebVideoMapper(
             val seconds = point.optLong("from", -1L)
             val title = (point.opt("content") as? String)?.trim().orEmpty()
             if (seconds !in 0L..Int.MAX_VALUE.toLong() || title.isBlank()) return@mapNotNull null
-            VideoChapter(seconds * 1000L, title)
+            val end = point.optLong("to", -1L).takeIf { it > seconds && it <= Int.MAX_VALUE }
+            val image = (point.opt("imgUrl") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            VideoChapter(seconds * 1000L, title, end?.times(1000L), image)
         }.distinctBy { it.startMs }.sortedBy { it.startMs }
     }
 

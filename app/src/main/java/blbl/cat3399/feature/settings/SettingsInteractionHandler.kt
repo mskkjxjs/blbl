@@ -1240,6 +1240,7 @@ class SettingsInteractionHandler(
             SettingId.PlayerHoldSeekMode -> {
                 val options =
                     listOf(
+                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT to "极简直跳（仅显示底部白条）",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED to "倍率加速",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB to "拖动进度条",
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME to "固定时间拖动进度条",
@@ -1248,7 +1249,7 @@ class SettingsInteractionHandler(
                 val checked = options.indexOfFirst { it.first == prefs.playerHoldSeekMode }.coerceAtLeast(0)
                 AppPopup.singleChoice(
                     context = activity,
-                    title = "长按快进模式",
+                    title = "快进快退模式",
                     items = labels,
                     checkedIndex = checked,
                 ) { which, _ ->

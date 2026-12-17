@@ -8,7 +8,6 @@ import androidx.constraintlayout.widget.ConstraintSet
 import androidx.lifecycle.lifecycleScope
 import blbl.cat3399.R
 import blbl.cat3399.core.api.video.VideoChapter
-import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -36,31 +35,6 @@ internal fun shouldShowPersistentBottomProgress(
 
 internal fun chapterIndexAt(chapters: List<VideoChapter>, positionMs: Long): Int =
     chapters.indexOfLast { it.startMs <= positionMs }
-
-internal fun PlayerActivity.showChapters(chapters: List<VideoChapter>) {
-    val engine = player ?: return
-    val token = autoResumeToken
-    autoHideJob?.cancel()
-    chapterPopup = AppPopup.singleChoice(
-        context = this,
-        title = getString(R.string.player_btn_chapters),
-        items = chapters.map { "${formatHms(it.startMs)}    ${it.title}" },
-        checkedIndex = chapterIndexAt(chapters, engine.currentPosition),
-        onDismiss = {
-            chapterPopup = null
-            if (token == autoResumeToken) noteUserInteraction()
-        },
-    ) { index, _ ->
-        if (token != autoResumeToken || player !== engine) return@singleChoice
-        val target = chapters[index].startMs
-        cancelPendingAutoResume(reason = "user_seek")
-        cancelDeferredKeySeekPreview()
-        engine.seekTo(target)
-        requestDanmakuSegmentsForPosition(target, immediate = true)
-        setControlsVisible(true)
-        requestReportProgressOnce(reason = "user_seek_end")
-    }
-}
 
 internal fun PlayerActivity.seekRelative(deltaMs: Long) {
     seekRelative(deltaMs, danmakuImmediate = true)
@@ -338,7 +312,7 @@ internal fun PlayerActivity.updatePersistentBottomProgressBarVisibility() {
             transientSeekOsdVisible = transientSeekOsdVisible,
             commentsTouchSeekVisible = commentsTouchSeekProgressVisible && isCommentsPanelVisible(),
         )
-    val persistentV = if (showPersistent) View.VISIBLE else View.GONE
+    val persistentV = if (showPersistent && binding.directSeekBar.visibility != View.VISIBLE) View.VISIBLE else View.GONE
     if (binding.progressPersistentBottom.visibility != persistentV) binding.progressPersistentBottom.visibility = persistentV
 
     val seekOsdV = if (!showControls && transientSeekOsdVisible) View.VISIBLE else View.GONE
@@ -575,6 +549,13 @@ internal fun PlayerActivity.holdSeekUsesProgressPreview(direction: Int): Boolean
 
 internal fun PlayerActivity.smartSeek(direction: Int, showControls: Boolean, hintKind: SeekHintKind) {
     val now = SystemClock.uptimeMillis()
+    if (directSeekEnabled()) {
+        directSeekStep(direction)
+        binding.directSeekBar.postOnAnimation {
+            if (directSeekKey == 0 && !scrubbing) endDirectSeek()
+        }
+        return
+    }
     val sameDir = direction == smartSeekDirection
     val within = now - smartSeekLastAtMs <= PlayerActivity.SMART_SEEK_WINDOW_MS
     val continued = sameDir && within

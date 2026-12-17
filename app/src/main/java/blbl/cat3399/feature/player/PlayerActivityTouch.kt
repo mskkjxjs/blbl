@@ -237,7 +237,9 @@ private class VodPlayerTouchHost(
     }
 
     override fun showTouchSeekPreview(posMs: Long, durationMs: Long, bufferedPositionMs: Long) {
-        if (playerActivity.isCommentsPanelVisible()) {
+        if (directSeekEnabled()) {
+            playerActivity.showDirectSeekBar(posMs, durationMs)
+        } else if (playerActivity.isCommentsPanelVisible()) {
             playerActivity.showCommentsTouchSeekProgress(
                 posMs = posMs,
                 durationMs = durationMs,
@@ -256,6 +258,14 @@ private class VodPlayerTouchHost(
         val engine = playerActivity.player
         playerActivity.holdScrubPreviewPosMs = null
         playerActivity.scrubbing = false
+        if (directSeekEnabled()) {
+            if (commit && engine != null) {
+                engine.seekTo(targetMs)
+                playerActivity.requestDanmakuSegmentsForPosition(targetMs, immediate = true)
+            }
+            playerActivity.endDirectSeek(report = commit)
+            return
+        }
         if (commit && engine != null) {
             engine.seekTo(targetMs)
             playerActivity.requestDanmakuSegmentsForPosition(targetMs, immediate = true)
