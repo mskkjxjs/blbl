@@ -66,7 +66,7 @@
 可选版本参数（本地或 CI）：
 
 ```
-./gradlew assembleRelease -PversionName=0.2.7 -PversionCode=1000207999
+./gradlew assembleRelease -PversionName=0.2.8 -PversionCode=1000208999
 ```
 
 ## 更新
@@ -77,7 +77,7 @@
 
 ### 构建和发布
 
-运行 Android Release 工作流，输入版本号，例如 `0.2.7-beta.1`、`0.2.7-beta.2`、`0.2.7`。主、次、补丁版本各为 0 到 99，测试序号为 1 到 998，正式版保留序号 999。每次分发新包都要递增版本号。
+运行 Android Release 工作流，输入版本号，例如 `0.2.8-beta.1`、`0.2.8-beta.2`、`0.2.8`。主、次、补丁版本各为 0 到 99，测试序号为 1 到 998，正式版保留序号 999。每次分发新包都要递增版本号。
 
 默认仅生成 Actions 构建产物。勾选 publish 后才创建 GitHub Release。测试版自动标记为预发布，不更新 R2 正式版链接。正式发布时同步维护主分支 CHANGELOG.md，便于旧版本发现更新。
 

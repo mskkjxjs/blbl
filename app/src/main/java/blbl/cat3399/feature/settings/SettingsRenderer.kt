@@ -492,7 +492,7 @@ class SettingsRenderer(
                         SettingId.PlayerHoldSeekSpeed,
                         "长按快进倍率",
                         String.format(java.util.Locale.US, "%.2fx", prefs.playerHoldSeekSpeed),
-                        null,
+                        "遥控器按键加速和触屏长按共用此倍率。开启触屏手势后，长按画面右侧即可加速，不受快进快退模式影响。",
                     ),
                     SettingEntry(
                         SettingId.PlayerShortSeekStepSeconds,
@@ -500,7 +500,12 @@ class SettingsRenderer(
                         SettingsText.seekStepSecondsText(prefs.playerShortSeekStepSeconds),
                         null,
                     ),
-                    SettingEntry(SettingId.PlayerHoldSeekMode, "快进快退模式", SettingsText.holdSeekModeText(prefs.playerHoldSeekMode), null),
+                    SettingEntry(
+                        SettingId.PlayerHoldSeekMode,
+                        "快进快退模式",
+                        SettingsText.holdSeekModeText(prefs.playerHoldSeekMode),
+                        SettingsText.seekModeDescription(prefs.playerHoldSeekMode),
+                    ),
                     SettingEntry(
                         SettingId.PlayerHoldScrubTraverseSeconds,
                         "拖完整个视频所需时间",

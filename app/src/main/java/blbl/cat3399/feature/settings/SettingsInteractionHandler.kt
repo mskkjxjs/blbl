@@ -1240,13 +1240,13 @@ class SettingsInteractionHandler(
             SettingId.PlayerHoldSeekMode -> {
                 val options =
                     listOf(
-                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT to "极简直跳（仅显示底部白条）",
-                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED to "倍率加速",
-                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB to "拖动进度条",
-                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME to "固定时间拖动进度条",
+                        AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT to "直接跳转，仅显示底部白条",
+                        AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED to "长按右键加速，松开恢复",
+                        AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB to "按视频时长调整拖动速度",
+                        AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME to "按固定秒数移动进度条",
                     )
-                val labels = options.map { it.second }
-                val checked = options.indexOfFirst { it.first == prefs.playerHoldSeekMode }.coerceAtLeast(0)
+                val labels = options.map { (mode, effect) -> "${SettingsText.holdSeekModeText(mode)}\n$effect" }
+                val checked = options.indexOfFirst { it.first == prefs.playerHoldSeekMode }
                 AppPopup.singleChoice(
                     context = activity,
                     title = "快进快退模式",
