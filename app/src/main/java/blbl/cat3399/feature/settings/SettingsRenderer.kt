@@ -489,8 +489,14 @@ class SettingsRenderer(
                         "开启后，长按屏幕左侧边缘按设定倍速播放",
                     ),
                     SettingEntry(
+                        SettingId.PlayerRightKeyBoost,
+                        "遥控器长按右键加速",
+                        if (prefs.playerRightKeyBoostEnabled) "开" else "关",
+                        "全屏长按右键加速播放，松开恢复原速。关闭后长按右键按快进模式操作。键盘和手柄同样适用。",
+                    ),
+                    SettingEntry(
                         SettingId.PlayerHoldSeekSpeed,
-                        "长按快进倍率",
+                        "长按播放倍率",
                         String.format(java.util.Locale.US, "%.2fx", prefs.playerHoldSeekSpeed),
                         "遥控器按键加速和触屏长按共用此倍率。开启触屏手势后，长按画面右侧即可加速，不受快进快退模式影响。",
                     ),
@@ -504,7 +510,8 @@ class SettingsRenderer(
                         SettingId.PlayerHoldSeekMode,
                         "快进快退模式",
                         SettingsText.holdSeekModeText(prefs.playerHoldSeekMode),
-                        SettingsText.seekModeDescription(prefs.playerHoldSeekMode),
+                        SettingsText.seekModeDescription(prefs.playerHoldSeekMode) +
+                            if (prefs.playerRightKeyBoostEnabled) " 已开启右键加速，全屏长按右键时优先加速。" else "",
                     ),
                     SettingEntry(
                         SettingId.PlayerHoldScrubTraverseSeconds,

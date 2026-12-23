@@ -1219,10 +1219,15 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.PlayerRightKeyBoost -> {
+                prefs.playerRightKeyBoostEnabled = !prefs.playerRightKeyBoostEnabled
+                renderer.refreshSection(entry.id)
+            }
+
             SettingId.PlayerHoldSeekSpeed -> {
                 val options = listOf(1.5f, 2.0f, 3.0f, 4.0f)
                 showChoiceDialog(
-                    title = "长按快进倍率",
+                    title = "长按播放倍率",
                     items = options.map { String.format(Locale.US, "%.2fx", it) },
                     current = String.format(Locale.US, "%.2fx", prefs.playerHoldSeekSpeed),
                 ) { selected ->
@@ -1241,7 +1246,6 @@ class SettingsInteractionHandler(
                 val options =
                     listOf(
                         AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT to "直接跳转，仅显示底部白条",
-                        AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED to "长按右键加速，松开恢复",
                         AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB to "按视频时长调整拖动速度",
                         AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME to "按固定秒数移动进度条",
                     )
@@ -1255,7 +1259,7 @@ class SettingsInteractionHandler(
                 ) { which, _ ->
                     val value =
                         options.getOrNull(which)?.first
-                            ?: blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED
+                            ?: return@singleChoice
                     prefs.playerHoldSeekMode = value
                     renderer.refreshSection(entry.id)
                 }

@@ -61,6 +61,7 @@ enum class SettingId(
     PlayerDoubleTapPauseEnabled("player_double_tap_pause_enabled"),
     PlayerPersistentCommentsButtonEnabled("player_persistent_comments_button_enabled"),
     PlayerPersistentQuickSpeedButtonEnabled("player_persistent_quick_speed_button_enabled"),
+    PlayerRightKeyBoost("player_right_key_boost"),
     PlayerHoldSeekSpeed("player_hold_seek_speed"),
     PlayerBoostHintEnabled("player_boost_hint_enabled"),
     PlayerHoldSeekMode("player_hold_seek_mode"),

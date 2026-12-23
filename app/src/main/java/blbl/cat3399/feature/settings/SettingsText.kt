@@ -204,20 +204,17 @@ object SettingsText {
         when (code) {
             AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT ->
                 "按左右键直接跳转，长按连续跳转。按键或触屏横滑时仅显示底部白条，松开即隐藏。"
-            AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB ->
-                "长按左右键拖动进度条，松开跳转。视频越长，拖动越快，可在下方设置拖完整个视频所需的时间。"
             AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME ->
                 "长按左右键按固定秒数移动进度条，松开跳转。拖动速度不随视频时长变化。"
             else ->
-                "全屏播放时，长按遥控器右键按设定倍率播放，松开恢复原速。长按左键拖动进度条快退。键盘方向键和手柄也适用。"
+                "长按左右键拖动进度条，松开跳转。视频越长，拖动越快，可在下方设置拖完整个视频所需的时间。"
         }
 
     fun holdSeekModeText(code: String): String =
         when (code) {
             blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME -> "固定时间拖动进度条"
             blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_DIRECT -> "极简直跳"
-            blbl.cat3399.core.prefs.AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB -> "拖动进度条"
-            else -> "倍率加速（按键）"
+            else -> "拖动进度条"
         }
 
     fun videoShotPreviewSizeText(code: String): String =

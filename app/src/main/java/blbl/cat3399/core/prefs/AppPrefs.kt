@@ -525,32 +525,21 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_BOOST_HINT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_BOOST_HINT_ENABLED, value).apply()
 
+    private val storedSeekMode: String?
+        get() = prefs.getString(KEY_PLAYER_HOLD_SEEK_MODE, null)?.trim()
+
+    var playerRightKeyBoostEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_RIGHT_KEY_BOOST, legacyRightKeyBoost(storedSeekMode))
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_RIGHT_KEY_BOOST, value).apply()
+
     var playerHoldSeekMode: String
-        get() {
-            val raw = prefs.getString(KEY_PLAYER_HOLD_SEEK_MODE, PLAYER_HOLD_SEEK_MODE_SPEED) ?: PLAYER_HOLD_SEEK_MODE_SPEED
-            val v = raw.trim()
-            return when (v) {
-                PLAYER_HOLD_SEEK_MODE_SPEED,
-                PLAYER_HOLD_SEEK_MODE_SCRUB,
-                PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME,
-                PLAYER_HOLD_SEEK_MODE_DIRECT,
-                -> v
-
-                else -> PLAYER_HOLD_SEEK_MODE_SPEED
-            }
-        }
+        get() = normalizeSeekMode(storedSeekMode)
         set(value) {
-            val v =
-                when (value) {
-                    PLAYER_HOLD_SEEK_MODE_SPEED,
-                    PLAYER_HOLD_SEEK_MODE_SCRUB,
-                    PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME,
-                    PLAYER_HOLD_SEEK_MODE_DIRECT,
-                    -> value
-
-                    else -> PLAYER_HOLD_SEEK_MODE_SPEED
-                }
-            prefs.edit().putString(KEY_PLAYER_HOLD_SEEK_MODE, v).apply()
+            // Save the old implicit boost preference before replacing the legacy mode.
+            prefs.edit()
+                .putBoolean(KEY_PLAYER_RIGHT_KEY_BOOST, playerRightKeyBoostEnabled)
+                .putString(KEY_PLAYER_HOLD_SEEK_MODE, normalizeSeekMode(value))
+                .apply()
         }
 
     var playerHoldScrubTraverseSeconds: Int
@@ -1223,6 +1212,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_COMMENTS_SWIPE_ENABLED = "player_comments_swipe_enabled"
         private const val KEY_PLAYER_HOLD_SEEK_SPEED = "player_hold_seek_speed"
         private const val KEY_PLAYER_BOOST_HINT_ENABLED = "player_boost_hint_enabled"
+        private const val KEY_PLAYER_RIGHT_KEY_BOOST = "player_right_key_boost"
         private const val KEY_PLAYER_HOLD_SEEK_MODE = "player_hold_seek_mode"
         private const val KEY_PLAYER_HOLD_SCRUB_TRAVERSE_SECONDS = "player_hold_scrub_traverse_seconds"
         private const val KEY_PLAYER_HOLD_SCRUB_FIXED_STEP_SECONDS = "player_hold_scrub_fixed_step_seconds"
@@ -1341,6 +1331,7 @@ class AppPrefs(context: Context) {
                 KEY_PLAYER_COMMENTS_SWIPE_ENABLED,
                 KEY_PLAYER_HOLD_SEEK_SPEED,
                 KEY_PLAYER_BOOST_HINT_ENABLED,
+                KEY_PLAYER_RIGHT_KEY_BOOST,
                 KEY_PLAYER_HOLD_SEEK_MODE,
                 KEY_PLAYER_HOLD_SCRUB_TRAVERSE_SECONDS,
                 KEY_PLAYER_HOLD_SCRUB_FIXED_STEP_SECONDS,
@@ -1499,7 +1490,13 @@ class AppPrefs(context: Context) {
         const val PLAYER_SHORT_SEEK_STEP_SECONDS_DEFAULT = 5
 
         const val PLAYER_HOLD_SEEK_MODE_DIRECT = "direct"
-        const val PLAYER_HOLD_SEEK_MODE_SPEED = "speed"
+        internal fun legacyRightKeyBoost(mode: String?): Boolean = mode == null || mode == "speed"
+
+        internal fun normalizeSeekMode(mode: String?): String = when (mode) {
+            PLAYER_HOLD_SEEK_MODE_DIRECT, PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME -> mode
+            else -> PLAYER_HOLD_SEEK_MODE_SCRUB
+        }
+
         const val PLAYER_HOLD_SEEK_MODE_SCRUB = "scrub"
         const val PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME = "scrub_fixed_time"
         const val PLAYER_VERTICAL_SWIPE_ACTION_BRIGHTNESS = "brightness"

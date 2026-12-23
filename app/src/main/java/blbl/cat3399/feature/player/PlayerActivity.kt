@@ -1816,7 +1816,7 @@ class PlayerActivity : BaseActivity() {
                     return true
                 }
 
-                if (holdSeekUsesProgressPreview(direction = -1)) showSeekOsd()
+                showSeekOsd()
                 beginKeySeekPending(keyCode = keyCode, direction = -1, showControls = false)
                 return true
             }
@@ -1829,18 +1829,16 @@ class PlayerActivity : BaseActivity() {
                 if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
                 if (hasControlsFocusOutsideSeekBar()) return super.dispatchKeyEvent(event)
 
-                if (directSeekEnabled()) return beginDirectSeek(keyCode, +1)
+                val boost = shouldBoostOnHold(+1, binding.seekProgress.isFocused, BiliClient.prefs.playerRightKeyBoostEnabled)
+                if (directSeekKey == keyCode || (!boost && directSeekEnabled())) return beginDirectSeek(keyCode, +1)
                 if (event.repeatCount > 0) {
                     clearKeySeekPending()
-                    if (binding.seekProgress.isFocused) {
-                        startHoldScrub(direction = +1, showControls = false)
-                    } else {
-                        startHoldSeek(direction = +1, showControls = false)
-                    }
+                    if (boost) startKeyBoost(showControls = false)
+                    else startHoldScrub(direction = +1, showControls = false)
                     return true
                 }
 
-                if (holdSeekUsesProgressPreview(direction = +1)) showSeekOsd()
+                if (!boost) showSeekOsd()
                 beginKeySeekPending(keyCode = keyCode, direction = +1, showControls = false)
                 return true
             }

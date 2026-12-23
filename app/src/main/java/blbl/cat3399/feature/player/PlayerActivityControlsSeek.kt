@@ -521,31 +521,18 @@ internal fun PlayerActivity.beginKeySeekPending(keyCode: Int, direction: Int, sh
             delay(timeoutMs)
             if (keySeekPendingKeyCode != keyCode || keySeekPendingDirection != direction) return@launch
             if (holdSeekJob != null) return@launch
-            if (direction < 0) {
-                // Long-press LEFT: always use preview-scrub rewind (independent of hold-seek mode setting).
-                startHoldScrub(direction = direction, showControls = showControls)
-            } else if (binding.seekProgress.isFocused) {
-                // The focused timeline owns LEFT/RIGHT hold semantics and must not inherit the
-                // fullscreen hold-to-speed preference.
-                startHoldScrub(direction = direction, showControls = showControls)
+            if (shouldBoostOnHold(direction, binding.seekProgress.isFocused, BiliClient.prefs.playerRightKeyBoostEnabled)) {
+                startKeyBoost(showControls)
             } else {
-                startHoldSeek(direction = direction, showControls = showControls)
+                startHoldScrub(direction, showControls)
             }
             // Once we enter hold, a later ACTION_UP should only stop the hold (no step seek).
             clearKeySeekPending()
         }
 }
 
-internal fun PlayerActivity.holdSeekUsesProgressPreview(direction: Int): Boolean {
-    if (direction < 0) return true
-    return when (BiliClient.prefs.playerHoldSeekMode) {
-        AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB,
-        AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME,
-        -> true
-
-        else -> false
-    }
-}
+internal fun shouldBoostOnHold(direction: Int, timelineFocused: Boolean, enabled: Boolean): Boolean =
+    enabled && direction > 0 && !timelineFocused
 
 internal fun PlayerActivity.smartSeek(direction: Int, showControls: Boolean, hintKind: SeekHintKind) {
     val now = SystemClock.uptimeMillis()
@@ -604,38 +591,17 @@ internal fun PlayerActivity.smartSeekStepMs(): Long {
     return BiliClient.prefs.playerShortSeekStepSeconds * 1_000L
 }
 
-internal fun PlayerActivity.startHoldSeek(direction: Int, showControls: Boolean) {
-    // Speed-hold seek is forward-only; long-press LEFT is handled by preview-scrub (startHoldScrub).
-    if (direction <= 0) return
+internal fun PlayerActivity.startKeyBoost(showControls: Boolean) {
     if (holdSeekJob?.isActive == true) return
     val engine = player ?: return
-
-    if (showControls) {
-        if (osdMode != PlayerActivity.OsdMode.Full && !isSidePanelVisible()) setControlsVisible(true) else noteUserInteraction()
-    } else {
-        noteUserInteraction()
-    }
-
-    val holdSpeed = holdSeekSpeed()
-    val holdMode = BiliClient.prefs.playerHoldSeekMode
-    if (holdMode == AppPrefs.PLAYER_HOLD_SEEK_MODE_SPEED && keyScrubPendingSeekToMs != null) {
-        commitDeferredKeySeekPreview()
-    }
+    if (showControls && !isSidePanelVisible()) setControlsVisible(true) else noteUserInteraction()
+    if (keyScrubPendingSeekToMs != null) commitDeferredKeySeekPreview()
     holdPrevSpeed = engine.playbackSpeed
     holdPrevPlayWhenReady = engine.playWhenReady
     holdScrubPreviewPosMs = null
-    if (holdMode == AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB || holdMode == AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME) {
-        val fixedStepMs =
-            if (holdMode == AppPrefs.PLAYER_HOLD_SEEK_MODE_SCRUB_FIXED_TIME) {
-                holdScrubFixedStepMs()
-            } else {
-                null
-            }
-        startHoldScrubSeek(engine = engine, direction = direction, speed = holdSpeed, fixedStepMs = fixedStepMs)
-        return
-    }
-    showSeekHoldHint(direction, holdSpeed)
-    engine.setPlaybackSpeed(holdSpeed)
+    val speed = holdSeekSpeed()
+    showSeekHoldHint(1, speed)
+    engine.setPlaybackSpeed(speed)
     engine.playWhenReady = true
     holdSeekJob = lifecycleScope.launch { kotlinx.coroutines.awaitCancellation() }
 }
@@ -650,7 +616,6 @@ internal fun PlayerActivity.startHoldScrub(direction: Int, showControls: Boolean
         noteUserInteraction()
     }
 
-    val holdSpeed = holdSeekSpeed()
     val holdMode = BiliClient.prefs.playerHoldSeekMode
     holdPrevSpeed = engine.playbackSpeed
     holdPrevPlayWhenReady = engine.playWhenReady
@@ -661,18 +626,13 @@ internal fun PlayerActivity.startHoldScrub(direction: Int, showControls: Boolean
         } else {
             null
         }
-    startHoldScrubSeek(engine = engine, direction = direction, speed = holdSpeed, fixedStepMs = fixedStepMs)
+    startHoldScrubSeek(engine = engine, direction = direction, fixedStepMs = fixedStepMs)
 }
 
-internal fun PlayerActivity.startHoldScrubSeek(engine: BlblPlayerEngine, direction: Int, speed: Float, fixedStepMs: Long?) {
+internal fun PlayerActivity.startHoldScrubSeek(engine: BlblPlayerEngine, direction: Int, fixedStepMs: Long?) {
     val duration = engine.duration.takeIf { it > 0 } ?: currentViewDurationMs ?: 0L
     if (duration <= 0L) {
-        // Unknown duration: cannot show an actual progress bar scrub; fall back to speed-hold.
-        if (direction <= 0) return
-        showSeekHoldHint(direction, speed)
-        engine.setPlaybackSpeed(speed)
-        engine.playWhenReady = true
-        holdSeekJob = lifecycleScope.launch { kotlinx.coroutines.awaitCancellation() }
+        seekRelative(smartSeekStepMs() * direction)
         return
     }
 
