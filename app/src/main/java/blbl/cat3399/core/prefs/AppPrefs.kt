@@ -501,6 +501,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_QUICK_SPEED_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_QUICK_SPEED_ENABLED, value).apply()
 
+    var commentDoubleOkReplyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_COMMENT_DOUBLE_OK_REPLY_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_COMMENT_DOUBLE_OK_REPLY_ENABLED, value).apply()
+
     var playerCommentsDoubleTapEnabled: Boolean
         get() = prefs.getBoolean(KEY_PLAYER_COMMENTS_DOUBLE_TAP_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_COMMENTS_DOUBLE_TAP_ENABLED, value).apply()
@@ -1207,6 +1211,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_PERSISTENT_COMMENTS_BUTTON_ENABLED = "player_persistent_comments_button_enabled"
         private const val KEY_PLAYER_PERSISTENT_QUICK_SPEED_BUTTON_ENABLED = "player_persistent_quick_speed_button_enabled"
         private const val KEY_PLAYER_QUICK_SPEED_ENABLED = "player_quick_speed_enabled"
+        private const val KEY_COMMENT_DOUBLE_OK_REPLY_ENABLED = "comment_double_ok_reply_enabled"
         private const val KEY_PLAYER_COMMENTS_DOUBLE_TAP_ENABLED = "player_comments_double_tap_enabled"
         private const val KEY_PLAYER_COMMENTS_LONG_PRESS_ENABLED = "player_comments_long_press_enabled"
         private const val KEY_PLAYER_COMMENTS_SWIPE_ENABLED = "player_comments_swipe_enabled"

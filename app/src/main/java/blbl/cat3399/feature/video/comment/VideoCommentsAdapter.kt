@@ -3,9 +3,11 @@ package blbl.cat3399.feature.video.comment
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -16,11 +18,14 @@ import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.note.NoteImageRepository
 import blbl.cat3399.core.ui.cloneInUserScale
+import blbl.cat3399.core.ui.setDpadItemKeyHandler
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemPlayerCommentBinding
+import kotlinx.coroutines.CoroutineScope
 
 internal class VideoCommentsAdapter(
     private val expandedRpids: MutableSet<Long>,
+    private val doubleOkReplyScope: CoroutineScope?,
     private val onReply: (VideoCommentItem) -> Unit,
     private val onClick: (VideoCommentItem) -> Unit,
     private val onTouchClick: (VideoCommentItem) -> Unit = {},
@@ -74,7 +79,11 @@ internal class VideoCommentsAdapter(
                 parent,
                 false,
             )
-        return Vh(binding)
+        return Vh(binding, doubleOkReplyScope)
+    }
+
+    override fun onViewDetachedFromWindow(holder: Vh) {
+        holder.cancelShortcut()
     }
 
     override fun onBindViewHolder(holder: Vh, position: Int) {
@@ -111,9 +120,44 @@ internal class VideoCommentsAdapter(
         }
     }
 
-    class Vh(private val binding: ItemPlayerCommentBinding) : RecyclerView.ViewHolder(binding.root) {
+    class Vh(
+        private val binding: ItemPlayerCommentBinding,
+        doubleOkReplyScope: CoroutineScope?,
+    ) : RecyclerView.ViewHolder(binding.root) {
         private var boundRpid: Long = 0L
         private var rootClickFromTouch = false
+        private val shortcut = doubleOkReplyScope?.let { scope ->
+            CommentReplyShortcut(
+                scope = scope,
+                doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+                longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong(),
+                onClick = { if (canActivate()) itemView.performClick() },
+                onLongClick = { if (canActivate()) itemView.performLongClick() },
+                onReply = { if (canActivate()) binding.btnReply.performClick() },
+            )
+        }
+
+        init {
+            if (shortcut != null) {
+                itemView.setDpadItemKeyHandler { _, keyCode, event ->
+                    when (event.action) {
+                        KeyEvent.ACTION_DOWN -> {
+                            rootClickFromTouch = false
+                            shortcut.onKeyDown(keyCode, event.repeatCount)
+                        }
+                        KeyEvent.ACTION_UP -> shortcut.onKeyUp(keyCode, event.isCanceled)
+                        else -> false
+                    }
+                }
+            }
+        }
+
+        private fun canActivate(): Boolean =
+            itemView.isFocused && itemView.isShown && itemView.hasWindowFocus() && bindingAdapterPosition != RecyclerView.NO_POSITION
+
+        fun cancelShortcut() {
+            shortcut?.cancel()
+        }
 
         fun bind(
             item: VideoCommentItem,
@@ -125,6 +169,7 @@ internal class VideoCommentsAdapter(
             onPictureClick: (VideoCommentItem, Int) -> Unit,
             onLongClick: (VideoCommentItem) -> Boolean,
         ) {
+            if (boundRpid != item.rpid) cancelShortcut()
             boundRpid = item.rpid
             rootClickFromTouch = false
             val ctx = binding.root.context
@@ -193,7 +238,10 @@ internal class VideoCommentsAdapter(
 
             binding.root.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> rootClickFromTouch = true
+                    MotionEvent.ACTION_DOWN -> {
+                        cancelShortcut()
+                        rootClickFromTouch = true
+                    }
                     MotionEvent.ACTION_CANCEL -> rootClickFromTouch = false
                 }
                 false

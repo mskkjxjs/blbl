@@ -62,6 +62,7 @@ enum class SettingId(
     PlayerPersistentCommentsButtonEnabled("player_persistent_comments_button_enabled"),
     PlayerPersistentQuickSpeedButtonEnabled("player_persistent_quick_speed_button_enabled"),
     PlayerRightKeyBoost("player_right_key_boost"),
+    CommentDoubleOkReplyEnabled("comment_double_ok_reply_enabled"),
     PlayerHoldSeekSpeed("player_hold_seek_speed"),
     PlayerBoostHintEnabled("player_boost_hint_enabled"),
     PlayerHoldSeekMode("player_hold_seek_mode"),

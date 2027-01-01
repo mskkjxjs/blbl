@@ -1219,6 +1219,11 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.CommentDoubleOkReplyEnabled -> {
+                prefs.commentDoubleOkReplyEnabled = !prefs.commentDoubleOkReplyEnabled
+                renderer.refreshSection(entry.id)
+            }
+
             SettingId.PlayerRightKeyBoost -> {
                 prefs.playerRightKeyBoostEnabled = !prefs.playerRightKeyBoostEnabled
                 renderer.refreshSection(entry.id)

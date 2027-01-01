@@ -489,6 +489,12 @@ class SettingsRenderer(
                         "开启后，长按屏幕左侧边缘按设定倍速播放",
                     ),
                     SettingEntry(
+                        SettingId.CommentDoubleOkReplyEnabled,
+                        "遥控器双击 OK 回复评论",
+                        if (prefs.commentDoubleOkReplyEnabled) "开" else "关",
+                        "选中评论后快速按两次确定键，打开回复框和输入法。开启后单按会稍有延迟。",
+                    ),
+                    SettingEntry(
                         SettingId.PlayerRightKeyBoost,
                         "遥控器长按右键加速",
                         if (prefs.playerRightKeyBoostEnabled) "开" else "关",

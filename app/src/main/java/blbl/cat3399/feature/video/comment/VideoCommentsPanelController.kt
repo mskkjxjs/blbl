@@ -20,6 +20,7 @@ import blbl.cat3399.core.note.NoteImageRepository
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.DpadGridController
 import blbl.cat3399.core.ui.postIfAlive
+import blbl.cat3399.core.ui.showImeReliable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -44,6 +45,7 @@ internal class VideoCommentsPanelController(
     private val isActive: () -> Boolean,
 ) {
     private val dataSource = VideoCommentDataSource(upMidProvider)
+    private val doubleOkReplyEnabled = BiliClient.prefs.commentDoubleOkReplyEnabled
     private var commentSort: Int = VIDEO_COMMENT_SORT_HOT
     private var commentsFetchJob: Job? = null
     private var commentsFetchToken: Int = 0
@@ -192,6 +194,9 @@ internal class VideoCommentsPanelController(
         dialog.show()
         input.requestFocus()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        if (target != null && doubleOkReplyEnabled) {
+            input.showImeReliable { composer === dialog && dialog.isShowing && input.hasFocus() && isActive() }
+        }
         val send = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         fun setSending(sending: Boolean) {
             send.isEnabled = !sending
@@ -274,9 +279,11 @@ internal class VideoCommentsPanelController(
         views.comments.itemAnimator = null
         views.thread.itemAnimator = null
 
+        val doubleOkReplyScope = scope.takeIf { doubleOkReplyEnabled }
         val commentsAdapter =
             VideoCommentsAdapter(
                 expandedRpids = expandedRpids,
+                doubleOkReplyScope = doubleOkReplyScope,
                 onReply = ::composeComment,
                 onClick = { item -> onRootCommentClick(item) },
                 onTouchClick = { item -> onRootCommentTouchClick(item) },
@@ -306,6 +313,7 @@ internal class VideoCommentsPanelController(
         val threadAdapter =
             VideoCommentsAdapter(
                 expandedRpids = expandedRpids,
+                doubleOkReplyScope = doubleOkReplyScope,
                 onReply = ::composeComment,
                 onClick = { item -> onThreadCommentClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = true) },
