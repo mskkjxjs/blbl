@@ -194,7 +194,7 @@ internal class VideoCommentsPanelController(
         dialog.show()
         input.requestFocus()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        if (target != null && doubleOkReplyEnabled) {
+        if (target != null && !input.isInTouchMode) {
             input.showImeReliable { composer === dialog && dialog.isShowing && input.hasFocus() && isActive() }
         }
         val send = dialog.getButton(AlertDialog.BUTTON_POSITIVE)

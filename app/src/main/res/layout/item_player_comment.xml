@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/comment_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="@dimen/player_comment_item_margin_bottom"
     android:clickable="true"
     android:focusable="true"
+    android:nextFocusRight="@+id/btn_reply"
     android:stateListAnimator="@animator/blbl_comment_card_focus_scale"
     app:cardBackgroundColor="@android:color/black"
     app:cardCornerRadius="@dimen/player_comment_item_corner_radius"
@@ -131,12 +133,14 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/btn_reply"
+                android:id="@id/btn_reply"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="?attr/blblFocusBgRound"
                 android:clickable="true"
                 android:focusable="true"
+                android:nextFocusLeft="@id/comment_card"
+                android:nextFocusRight="@id/btn_reply"
                 android:padding="8dp"
                 android:text="回复"
                 android:textColor="?attr/blblAccent"
