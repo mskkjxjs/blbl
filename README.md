@@ -1,9 +1,9 @@
 代码都是codex写的，如有问题请联系https://openai.com/ 😤
+
+原项目已停止更新，本仓库现为独立维护的主项目。
 # blbl-android
 
 一个第三方哔哩哔哩安卓 App，支持触摸、遥控，以及安卓5，适用于平板、TV、车机等设备。
-
-原项目已停止更新，本仓库现为独立维护的主项目。
 
 项目地址：https://github.com/mskkjxjs/blbl
 
